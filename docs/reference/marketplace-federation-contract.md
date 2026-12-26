@@ -47,12 +47,18 @@ they are not two names for the same file. Claude Code resolves plugins from
 `.claude-plugin/marketplace.json`; Codex resolves plugins from
 `.agents/plugins/marketplace.json` alone, and only borrows the Claude
 manifest's top-level `name` for a display fallback. It does not read that
-file's `plugins` array at all, and each plugin entry's `source` shape differs
-between the two: Claude's `{source: "github", repo, ref}` has no meaning to
-Codex, which needs `{source: "url", url: "<full .git URL>", ref}` — an
-unrecognized `source.source` value is silently dropped from Codex's
-`available` list, with no error surfaced anywhere (confirmed empirically
-against codex-cli 0.155.1; OPAG-421).
+file's `plugins` array at all. Both manifests now give each entry's `source` in
+the same form, `{source: "url", url: "https://github.com/<owner>/<repo>.git",
+ref: "<tag>"}`, and Codex's entries carry a `policy` as well. Codex silently
+drops an unrecognized `source.source` value from its `available` list, with no
+error surfaced anywhere (confirmed empirically against codex-cli 0.155.1;
+OPAG-421).
+
+Claude's `{source: "github", repo, ref}` form is refused here: Claude Code
+clones it over SSH, so without an SSH key for GitHub every install fails with
+"Permission denied (publickey)". The `url` form installs over HTTPS. `check ·
+manifests` rejects any other source form and installs every entry with Claude
+Code with no key (`scripts/install-without-key.mjs`, OMARK-117).
 
 `.agents/plugins/marketplace.json` is therefore **generated**, never
 hand-edited: `scripts/generate-codex-marketplace.mjs` derives it from

@@ -28,6 +28,21 @@ one value covers everything the plugin ships, a folder added later included.
 `scripts/check-federated-content.mjs` re-resolves the live tag's root tree
 and compares it against the recorded baseline.
 
+No entry is out of scope. Both checkers and the Codex generator read `source`
+with `scripts/federated-source.mjs`, which accepts only `{source: "url", url:
+"https://github.com/<owner>/<repo>.git", ref: "v<x.y.z>"}`. Anything else (a
+`github` or `git-subdir` source, a branch or `sha` pin, another host) fails by
+the entry's name. A baseline with no entry of its name fails too (OMARK-117).
+
+## The install proof
+
+A pin that reads correctly can still fail to install. `check · manifests` runs
+`scripts/install-without-key.mjs`, which adds this checkout as a marketplace,
+installs every entry with Claude Code using an empty config and no SSH key or
+token, and fails unless each one is listed at the version its tag names. It runs
+on a PR that changes the list, that script or the workflow, on the daily
+schedule and on pushes to `dev`/`main`.
+
 ## The playbook for bumping a pin
 
 Bumping `marketplace.json`'s pinned tag for an entry and updating

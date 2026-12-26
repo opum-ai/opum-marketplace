@@ -64,9 +64,7 @@ async function run(script, plugins, baselines = {}) {
   writeFileSync(join(dir, '.claude-plugin/marketplace.json'), JSON.stringify({ plugins }));
   writeFileSync(join(dir, 'scripts/federated-pin-baselines.json'), JSON.stringify(baselines));
   cpSync(join(SCRIPTS, script), join(dir, 'scripts', script));
-  if (script === 'check-federated-content.mjs') {
-    cpSync(join(SCRIPTS, 'check-federated-pins.mjs'), join(dir, 'scripts/check-federated-pins.mjs'));
-  }
+  cpSync(join(SCRIPTS, 'federated-source.mjs'), join(dir, 'scripts/federated-source.mjs'));
   const opts = {
     cwd: dir,
     encoding: 'utf8',
@@ -80,51 +78,38 @@ async function run(script, plugins, baselines = {}) {
   }
 }
 
-const tagPin = { name: 'good', source: { source: 'github', repo: 'opum-ai/good-cli', ref: 'v1.2.3' } };
-const branchPin = { name: 'styles', source: { source: 'github', repo: 'opum-ai/styles', ref: 'main' } };
-const droppedV = { name: 'good', source: { source: 'github', repo: 'opum-ai/good-cli', ref: '1.2.3' } };
+const pin = (name, repo, ref) => ({ name, source: { source: 'url', url: `https://github.com/${repo}.git`, ref } });
+const tagPin = pin('good', 'opum-ai/good-cli', 'v1.2.3');
+const branchPin = pin('styles', 'opum-ai/styles', 'main');
 const baseline = { good: { ref: 'v1.2.3', tree: '1111111111111111111111111111111111111111' } };
 
 try {
   // --- pin checker -------------------------------------------------------
-  let r = await run('check-federated-pins.mjs', [tagPin, branchPin]);
-  r.code === 0 && /1 of 2 entries checked: good/.test(r.out)
-    ? ok('pins: counts what it checked, not how many entries exist')
-    : bad('pins: mixed index miscounted', JSON.stringify(r));
+  let r = await run('check-federated-pins.mjs', [tagPin]);
+  r.code === 0 && /federated pins OK \(1 of 1 entries checked: good\)/.test(r.out)
+    ? ok('pins: reports what it checked')
+    : bad('pins: good index misreported', JSON.stringify(r));
 
-  /out of scope: styles - ref "main" is not a release tag/.test(r.out)
-    ? ok('pins: names the skipped entry and why')
-    : bad('pins: skipped entry not named', JSON.stringify(r));
-
-  r = await run('check-federated-pins.mjs', [branchPin]);
-  r.code === 0 && /NOTHING WAS CHECKED/.test(r.out) && !/OK/.test(r.out)
-    ? ok('pins: an all-out-of-scope index does not report OK')
-    : bad('pins: all-skipped run claimed success', JSON.stringify(r));
-
-  r = await run('check-federated-pins.mjs', [droppedV]);
-  r.code === 1 && /version-shaped but has no leading "v"/.test(r.out)
-    ? ok('pins: a version-shaped ref missing its "v" fails instead of silently skipping')
-    : bad('pins: dropped-v not caught', JSON.stringify(r));
+  r = await run('check-federated-pins.mjs', [tagPin, branchPin]);
+  r.code === 1 && /::error::styles: ref "main" is not a release tag/.test(r.out) && !/OK/.test(r.out)
+    ? ok('pins: an entry it cannot check turns the run red, by name')
+    : bad('pins: unchecked entry passed', JSON.stringify(r));
 
   // --- content checker ---------------------------------------------------
+  r = await run('check-federated-content.mjs', [tagPin], baseline);
+  r.code === 0 && /1 of 1 entries resolved and matched their baseline: good/.test(r.out)
+    ? ok('content: reports what it resolved')
+    : bad('content: good index misreported', JSON.stringify(r));
+
   r = await run('check-federated-content.mjs', [tagPin, branchPin], baseline);
-  r.code === 0 && /1 of 2 entries resolved and matched their baseline: good/.test(r.out)
-    ? ok('content: reports what it resolved, not the baselines file keys')
-    : bad('content: mixed index misreported', JSON.stringify(r));
+  r.code === 1 && /::error::styles: /.test(r.out) && !/OK/.test(r.out)
+    ? ok('content: an entry it cannot check turns the run red, by name')
+    : bad('content: unchecked entry passed', JSON.stringify(r));
 
-  r = await run('check-federated-content.mjs', [droppedV], baseline);
-  r.code === 1 && /version-shaped but has no leading "v"/.test(r.out)
-    ? ok('content: dropped-v fails rather than reporting the baseline as verified')
-    : bad('content: dropped-v reported as verified', JSON.stringify(r));
-
-  r = await run('check-federated-content.mjs', [branchPin], baseline);
-  r.code === 0 && /NOTHING WAS RESOLVED/.test(r.out) && !/verified/.test(r.out.split('note:')[0] ?? '')
-    ? ok('content: resolving nothing does not report the baseline as verified')
-    : bad('content: empty run claimed verification', JSON.stringify(r));
-
-  /note: baseline recorded for "good" but no in-scope entry/.test(r.out)
-    ? ok('content: an unreferenced baseline is noted, not counted')
-    : bad('content: orphan baseline silently absorbed', JSON.stringify(r));
+  r = await run('check-federated-content.mjs', [tagPin], { ...baseline, gone: baseline.good });
+  r.code === 1 && /::error::gone: .*no entry of that name/.test(r.out) && !/OK/.test(r.out)
+    ? ok('content: a baseline with no entry turns the run red, by name')
+    : bad('content: orphan baseline passed', JSON.stringify(r));
 } finally {
   rawServer.close();
   apiServer.close();

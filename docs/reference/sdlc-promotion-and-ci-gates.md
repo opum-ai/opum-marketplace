@@ -39,9 +39,9 @@ can print "genuine fast-forward" on a force-push rewind that never touched
 ## The three required checks on main
 
 - **`check · manifests`** — validates every `marketplace.json` entry's shape
-  and its pinned tag's content; see
-  [Federated pin verification](federated-pin-verification.md) for the two
-  distinct things this job checks.
+  and its pinned tag's content, and installs every entry without an SSH key;
+  see [Federated pin verification](federated-pin-verification.md) for what
+  each check covers.
 - **`lore check`** — validates the `docs/` bundle, installing lore and quest
   at the versions this repository itself declares (the `opum-lore` federated
   pin, and the `quest` version in `CLAUDE.md`'s managed block) rather than

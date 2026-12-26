@@ -22,7 +22,7 @@
 // tag over IDENTICAL content resolves to the same root tree and passes
 // untouched. Only a repoint that actually changes the content fails.
 
-import { classifyEntry } from './check-federated-pins.mjs';
+import { readSource } from './federated-source.mjs';
 
 const DEFAULT_API_BASE = 'https://api.github.com';
 
@@ -79,16 +79,12 @@ export async function resolveTree(apiBase, repo, ref) {
   return { tree: rootTree, commit: commitSha };
 }
 
-// null = nothing to check or the entry is good; a string = the problem.
+// null = the entry is good; a string = the problem.
 export async function checkEntry(p, baselines, apiBase = DEFAULT_API_BASE) {
-  // Scope is decided by check-federated-pins.mjs's classifyEntry, deliberately
-  // shared: two checkers with two copies of "which entries are in scope" drift
-  // apart silently, and a pin that fell out of scope in one but not the other
-  // would be reported as verified by whichever still listed it (OMARK-57).
-  const { scope, reason } = classifyEntry(p);
-  if (scope === 'skipped') return null;
-  if (scope === 'malformed') return `${p.name}: ${reason}`;
-  const s = p.source;
+  // The source is read by the same function as in the pin checker, so no entry
+  // can be checked by one of them and passed over by the other (OMARK-57, OMARK-117).
+  const s = readSource(p.source);
+  if (s.error) return `${p.name}: ${s.error}`;
 
   const baseline = baselines[p.name];
   if (!baseline) {
@@ -117,18 +113,24 @@ export async function checkEntry(p, baselines, apiBase = DEFAULT_API_BASE) {
 export async function checkMarketplace(market, baselines, apiBase = DEFAULT_API_BASE) {
   const problems = [];
   const verified = [];
-  const skipped = [];
   for (const p of market.plugins) {
-    const { scope, reason } = classifyEntry(p);
-    if (scope === 'skipped') skipped.push({ name: p.name, reason });
     const problem = await checkEntry(p, baselines, apiBase);
     if (problem) problems.push(problem);
     // verified means "this run resolved its root tree and it matched", not
     // "a baseline exists for it". The old code reported the baselines file's
     // KEYS, so it named entries as verified on a run that fetched none of them.
-    else if (scope === 'checked') verified.push(p.name);
+    else verified.push(p.name);
   }
-  return { problems, verified, skipped };
+  // The reverse direction: a baseline for a name the list does not have was not
+  // compared with anything (OMARK-117).
+  const listed = new Set(market.plugins.map((p) => p.name));
+  for (const name of Object.keys(baselines)) {
+    if (!name.startsWith('$') && !listed.has(name)) {
+      problems.push(`${name}: scripts/federated-pin-baselines.json has a baseline, but the list has no entry of that name, so nothing was compared. Remove the baseline, or restore the entry.`);
+    }
+  }
+  if (market.plugins.length === 0) problems.push('the list has no entries, so nothing was resolved');
+  return { problems, verified };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -140,21 +142,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   // composed - is unreachable by any test, which is exactly the gap OMARK-57
   // was filed about.
   const apiBase = process.env.FEDERATED_CONTENT_API_BASE || DEFAULT_API_BASE;
-  const { problems, verified, skipped } = await checkMarketplace(market, baselines, apiBase);
-  for (const s of skipped) console.log(`out of scope: ${s.name} - ${s.reason}`);
+  const { problems, verified } = await checkMarketplace(market, baselines, apiBase);
   if (problems.length) {
     for (const p of problems) console.log(`::error::${p}`);
     process.exit(1);
   }
-  // An unreferenced baseline is not a failure, but it must not be counted as
-  // verified either - it is a record of something this index no longer pins.
-  const orphans = Object.keys(baselines).filter((k) => !k.startsWith('$') && !verified.includes(k));
-  for (const o of orphans) {
-    console.log(`note: baseline recorded for "${o}" but no in-scope entry of that name was resolved this run.`);
-  }
-  console.log(
-    verified.length
-      ? `federated content OK (${verified.length} of ${market.plugins.length} entries resolved and matched their baseline: ${verified.join(', ')}${skipped.length ? `; ${skipped.length} out of scope, listed above` : ''})`
-      : `federated content: NOTHING WAS RESOLVED - no in-scope tag pin was checked against a baseline. This is not a pass; see the out-of-scope lines above.`,
-  );
+  console.log(`federated content OK (${verified.length} of ${market.plugins.length} entries resolved and matched their baseline: ${verified.join(', ')})`);
 }

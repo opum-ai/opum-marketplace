@@ -13,6 +13,8 @@ import { checkMarketplace } from '../check-federated-pins.mjs';
 const problemsOf = async (...a) => (await checkMarketplace(...a)).problems;
 
 
+const entry = (name, repo, ref) => ({ name, source: { source: 'url', url: `https://github.com/${repo}.git`, ref } });
+
 const fixtures = {
   '/opum-ai/good-cli/v1.2.3/.claude-plugin/plugin.json': { version: '1.2.3' },
   // The real defect's shape: the tag is v0.4.3 but plugin.json never moved off 0.4.2.
@@ -48,38 +50,62 @@ process.env.FEDERATED_PIN_RAW_BASE = `http://127.0.0.1:${port}`;
 
 try {
   let problems = await problemsOf({
-    plugins: [{ name: 'good', source: { source: 'github', repo: 'opum-ai/good-cli', ref: 'v1.2.3' } }],
+    plugins: [entry('good', 'opum-ai/good-cli', 'v1.2.3')],
   });
   problems.length === 0
     ? ok('a pin matching its plugin.json version passes')
     : bad(`good pin flagged: ${JSON.stringify(problems)}`);
 
   problems = await problemsOf({
-    plugins: [{ name: 'stale', source: { source: 'github', repo: 'opum-ai/stale-cli', ref: 'v0.4.3' } }],
+    plugins: [entry('stale', 'opum-ai/stale-cli', 'v0.4.3')],
   });
   problems.length === 1 && /pinned to v0.4.3 but its plugin.json version is "0.4.2"/.test(problems[0])
     ? ok('a stale plugin.json (the real v0.4.3 defect) is caught')
     : bad(`stale pin not caught: ${JSON.stringify(problems)}`);
 
-  problems = await problemsOf({
-    plugins: [
-      { name: 'local', source: './' },
-      { name: 'shaonly', source: { source: 'github', repo: 'opum-ai/x', sha: 'deadbeef' } },
-    ],
-  });
-  problems.length === 0
-    ? ok('local and sha-only sources are skipped, not fetched')
-    : bad(`unexpected problems: ${JSON.stringify(problems)}`);
+  // OMARK-117: nothing is skipped. Each of these is a problem that names the
+  // entry. The fixture server serves good-cli at v1.2.3, so a checker that read
+  // one of the look-alike URLs as that repository would report no problem.
+  const good = 'https://github.com/opum-ai/good-cli.git';
+  const url = (u, extra = {}) => ({ source: 'url', url: u, ref: 'v1.2.3', ...extra });
+  for (const [label, source, needle] of [
+    ['a "github" source', { source: 'github', repo: 'opum-ai/good-cli', ref: 'v1.2.3' }, /needs an SSH key/],
+    ['a foreign host', url('https://example.com/opum-ai/good-cli.git'), /is not exactly https/],
+    ['a host that only starts like GitHub', url('https://github.com.example.com/opum-ai/good-cli.git'), /is not exactly https/],
+    ['a user name before the host', url('https://x@github.com/opum-ai/good-cli.git'), /is not exactly https/],
+    ['http', url('http://github.com/opum-ai/good-cli.git'), /is not exactly https/],
+    ['an SSH address', url('git@github.com:opum-ai/good-cli.git'), /is not exactly https/],
+    ['a URL without .git', url('https://github.com/opum-ai/good-cli'), /is not exactly https/],
+    ['a longer path', url('https://github.com/opum-ai/good-cli/x.git'), /is not exactly https/],
+    ['a trailing newline', url(`${good}\n`), /is not exactly https/],
+    ['a sha beside the tag', url(good, { sha: 'deadbeef' }), /nothing here checks: sha/],
+    ['a sha and no ref', { source: 'url', url: good, sha: 'deadbeef' }, /nothing here checks: sha/],
+    ['no ref', { source: 'url', url: good }, /is not a release tag/],
+    ['a branch pin', url(good, { ref: 'main' }), /is not a release tag/],
+    ['a tag without its "v"', url(good, { ref: '1.2.3' }), /is not a release tag/],
+    ['git-subdir', { source: 'git-subdir', url: good, path: '.', ref: 'v1.2.3' }, /is not "url"/],
+    ['a local path', './', /not a federated source object/],
+  ]) {
+    problems = await problemsOf({ plugins: [{ name: 'odd', source }] });
+    problems.length === 1 && problems[0].startsWith('odd: ') && needle.test(problems[0])
+      ? ok(`${label} fails by name`)
+      : bad(`${label} not caught: ${JSON.stringify(problems)}`);
+  }
+
+  problems = await problemsOf({ plugins: [] });
+  problems.length === 1 && /nothing was checked/.test(problems[0])
+    ? ok('an empty list fails')
+    : bad(`empty list: ${JSON.stringify(problems)}`);
 
   problems = await problemsOf({
-    plugins: [{ name: 'missing', source: { source: 'github', repo: 'opum-ai/nope', ref: 'v9.9.9' } }],
+    plugins: [entry('missing', 'opum-ai/nope', 'v9.9.9')],
   });
   problems.length === 1 && /HTTP 404/.test(problems[0])
     ? ok('an unfetchable pin fails, not passes silently')
     : bad(`unfetchable pin: ${JSON.stringify(problems)}`);
 
   problems = await problemsOf({
-    plugins: [{ name: 'broken', source: { source: 'github', repo: 'opum-ai/broken-cli', ref: 'v1.0.0' } }],
+    plugins: [entry('broken', 'opum-ai/broken-cli', 'v1.0.0')],
   });
   problems.length === 1 && /not valid JSON/.test(problems[0])
     ? ok('invalid JSON at the ref fails, not passes silently')

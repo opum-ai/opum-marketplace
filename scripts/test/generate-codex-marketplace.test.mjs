@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Regression test for ../generate-codex-marketplace.mjs. Proves the
-// translation is correct (github source -> url/.git source, ref carried
+// translation is correct (url and ref carried
 // over, category carried over) and that an unsupported source kind fails
 // loud instead of silently vanishing from Codex's manifest.
 import { mapEntryForCodex, generateCodexMarketplace } from '../generate-codex-marketplace.mjs';
@@ -16,12 +16,12 @@ const bad = (label, detail) => {
   console.log(`  FAIL ${label}${detail ? `: ${detail}` : ''}`);
 };
 
-// A github-sourced entry translates to Codex's url/.git shape with the same
-// ref, plus a policy Codex requires and Claude has no concept of.
+// An https url entry translates to Codex's shape with the same url and ref,
+// plus a policy Codex requires and Claude has no concept of.
 {
   const entry = mapEntryForCodex({
     name: 'opum-lore',
-    source: { source: 'github', repo: 'opum-ai/lore-cli', ref: 'v0.9.3' },
+    source: { source: 'url', url: 'https://github.com/opum-ai/lore-cli.git', ref: 'v0.9.3' },
     category: 'documentation',
   });
   const want = JSON.stringify({
@@ -31,7 +31,7 @@ const bad = (label, detail) => {
     category: 'documentation',
   });
   JSON.stringify(entry) === want
-    ? ok('a github source translates to Codex\'s url/.git shape with ref and category carried over')
+    ? ok('an https url source translates to Codex\'s shape with ref and category carried over')
     : bad('translation mismatch', JSON.stringify(entry));
 }
 
@@ -45,22 +45,22 @@ const bad = (label, detail) => {
     mapEntryForCodex({ name: 'untranslated', source: { source: 'git-subdir', url: 'https://example.com/x.git', path: '.' } });
     bad('an unsupported source kind should have thrown, not returned an entry');
   } catch (e) {
-    /only knows how to translate a "github" source/.test(e.message)
+    /^untranslated: source kind "git-subdir" is not "url"/.test(e.message)
       ? ok('an unsupported source kind throws instead of silently dropping the plugin')
       : bad('threw, but not the expected message', e.message);
   }
 }
 
-// An unpinned github source (no ref) must also fail loud: Codex's manifest
+// An unpinned source (no ref) must also fail loud: Codex's manifest
 // exists to serve the same pinned tag Claude's does, and a driftable branch
 // pin defeats that silently if allowed through.
 {
   try {
-    mapEntryForCodex({ name: 'unpinned', source: { source: 'github', repo: 'opum-ai/x' } });
-    bad('an unpinned github source should have thrown');
+    mapEntryForCodex({ name: 'unpinned', source: { source: 'url', url: 'https://github.com/opum-ai/x.git' } });
+    bad('an unpinned source should have thrown');
   } catch (e) {
-    /no ref pinned/.test(e.message)
-      ? ok('an unpinned github source throws instead of silently dropping the plugin')
+    /is not a release tag/.test(e.message)
+      ? ok('an unpinned source throws instead of silently dropping the plugin')
       : bad('threw, but not the expected message', e.message);
   }
 }
@@ -71,8 +71,8 @@ const bad = (label, detail) => {
   const generated = generateCodexMarketplace({
     name: 'opum',
     plugins: [
-      { name: 'opum-lore', source: { source: 'github', repo: 'opum-ai/lore-cli', ref: 'v0.9.3' }, category: 'documentation' },
-      { name: 'opum-quest', source: { source: 'github', repo: 'opum-ai/quest-cli', ref: 'v0.10.0' }, category: 'workflow' },
+      { name: 'opum-lore', source: { source: 'url', url: 'https://github.com/opum-ai/lore-cli.git', ref: 'v0.9.3' }, category: 'documentation' },
+      { name: 'opum-quest', source: { source: 'url', url: 'https://github.com/opum-ai/quest-cli.git', ref: 'v0.10.0' }, category: 'workflow' },
     ],
   });
   generated.name === 'opum' && generated.plugins.length === 2 && generated.plugins.every((p) => p.source.source === 'url')
