@@ -7,6 +7,7 @@
 // The fixtures model the real chain, annotated tag included, because peeling
 // the tag object is the step most likely to be got wrong and the step that
 // silently "works" if you skip it on a lightweight tag.
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { checkMarketplace } from '../check-federated-content.mjs';
 
@@ -15,21 +16,30 @@ import { checkMarketplace } from '../check-federated-content.mjs';
 // problem list only; the report itself is covered by report.test.mjs.
 const problemsOf = async (...a) => (await checkMarketplace(...a)).problems;
 
+// As in git, the root tree SHA follows from everything beneath it, so a fixture
+// that changes or adds one folder gets a different root tree without saying so.
+const treeOf = (folders) =>
+  createHash('sha1').update(JSON.stringify(Object.entries(folders).sort())).digest('hex');
 
-const SKILLS_VERIFIED = 'aaaa000000000000000000000000000000000000';
-const SKILLS_MOVED = 'bbbb111111111111111111111111111111111111';
+const VERIFIED = { skills: 'skills-1', hooks: 'hooks-1' };
+const TREE_VERIFIED = treeOf(VERIFIED);
 
 // repo -> the chain its v1.0.0 resolves through.
+const chain = (n, folders, annotated = true) => ({
+  ...(annotated ? { tagObj: `tag${n}` } : {}),
+  commit: `commit${n}`,
+  tree: treeOf(folders),
+});
 const repos = {
-  'opum-ai/steady-cli': { tagObj: 'tag1', commit: 'commit1', rootTree: 'tree1', skills: SKILLS_VERIFIED },
-  // Same tag name, same everything up to the tree - different skill content.
-  'opum-ai/repointed-cli': { tagObj: 'tag2', commit: 'commit2', rootTree: 'tree2', skills: SKILLS_MOVED },
+  'opum-ai/steady-cli': chain(1, VERIFIED),
+  // Same tag name, different skill content.
+  'opum-ai/repointed-cli': chain(2, { ...VERIFIED, skills: 'skills-2' }),
   // Lightweight tag: the ref points straight at the commit, no tag object.
-  'opum-ai/light-cli': { commit: 'commit3', rootTree: 'tree3', skills: SKILLS_VERIFIED },
-  // Resolves, but has no skills/ directory at its root.
-  'opum-ai/noskills-cli': { tagObj: 'tag4', commit: 'commit4', rootTree: 'tree4', skills: null },
+  'opum-ai/light-cli': chain(3, VERIFIED, false),
   // Same skill content, different hook code.
-  'opum-ai/rehooked-cli': { tagObj: 'tag5', commit: 'commit5', rootTree: 'tree5', skills: SKILLS_VERIFIED, hooks: 'dddd3333' },
+  'opum-ai/rehooked-cli': chain(4, { ...VERIFIED, hooks: 'hooks-2' }),
+  // Everything verified is unchanged, and there is one folder more.
+  'opum-ai/grown-cli': chain(5, { ...VERIFIED, agents: 'agents-1' }),
 };
 
 const server = createServer((req, res) => {
@@ -45,13 +55,7 @@ const server = createServer((req, res) => {
       return send({ object: { type: 'commit', sha: c.commit } });
     }
     if (req.url === `/repos/${repo}/git/commits/${c.commit}`) {
-      return send({ tree: { sha: c.rootTree } });
-    }
-    if (req.url === `/repos/${repo}/git/trees/${c.rootTree}`) {
-      const tree = [{ path: 'src', type: 'tree', sha: 'cccc2222' }];
-      if (c.skills) tree.push({ path: 'skills', type: 'tree', sha: c.skills });
-      if (c.hooks) tree.push({ path: 'hooks', type: 'tree', sha: c.hooks });
-      return send({ tree });
+      return send({ tree: { sha: c.tree } });
     }
   }
   res.writeHead(404);
@@ -70,81 +74,73 @@ const bad = (label) => {
 };
 
 const entry = (name, repo) => ({ name, source: { source: 'github', repo, ref: 'v1.0.0' } });
-const baselineFor = (name, ref = 'v1.0.0', skills = SKILLS_VERIFIED) => ({
-  [name]: { ref, trees: { skills } },
-});
+const baselineFor = (name, ref = 'v1.0.0') => ({ [name]: { ref, tree: TREE_VERIFIED } });
 
 await new Promise((resolve) => server.listen(0, resolve));
 const { port } = server.address();
 const api = `http://127.0.0.1:${port}`;
 
+// Runs one entry against one baseline record.
+const run = (name, repo, baselines = baselineFor(name)) =>
+  problemsOf({ plugins: [entry(name, repo)] }, baselines, api);
+
 try {
-  let problems = await problemsOf(
-    { plugins: [entry('steady', 'opum-ai/steady-cli')] },
-    baselineFor('steady'),
-    api,
-  );
+  let problems = await run('steady', 'opum-ai/steady-cli');
   problems.length === 0
-    ? ok('a tag still resolving to the verified skills subtree passes')
+    ? ok('an unchanged tag still resolving to the verified root tree passes')
     : bad(`steady pin flagged: ${JSON.stringify(problems)}`);
 
-  problems = await problemsOf(
-    { plugins: [entry('light', 'opum-ai/light-cli')] },
-    baselineFor('light'),
-    api,
-  );
+  problems = await run('light', 'opum-ai/light-cli');
   problems.length === 0
     ? ok('a lightweight tag resolves without a tag object to peel')
     : bad(`lightweight tag mishandled: ${JSON.stringify(problems)}`);
 
   // The whole point of the guard.
-  problems = await problemsOf(
-    { plugins: [entry('repointed', 'opum-ai/repointed-cli')] },
-    baselineFor('repointed'),
-    api,
-  );
-  problems.length === 1 &&
-  /repointed at different skills content/.test(problems[0]) &&
-  problems[0].includes(SKILLS_MOVED) &&
-  problems[0].includes(SKILLS_VERIFIED)
-    ? ok('a tag repointed at different skill content is caught, naming both SHAs')
-    : bad(`repointed tag not caught: ${JSON.stringify(problems)}`);
+  for (const [name, label] of [
+    ['repointed', 'a tag repointed at different skill content is caught, naming both SHAs'],
+    ['rehooked', 'a tag with the same skills and different hook code is caught, naming both SHAs'],
+    ['grown', 'a tag with a new folder is caught, naming both SHAs'],
+  ]) {
+    const repo = `opum-ai/${name}-cli`;
+    problems = await run(name, repo);
+    problems.length === 1 &&
+    /repointed at different content/.test(problems[0]) &&
+    problems[0].includes(repos[repo].tree) &&
+    problems[0].includes(TREE_VERIFIED)
+      ? ok(label)
+      : bad(`${name} tag not caught: ${JSON.stringify(problems)}`);
+  }
 
-  problems = await problemsOf(
-    { plugins: [entry('rehooked', 'opum-ai/rehooked-cli')] },
-    { rehooked: { ref: 'v1.0.0', trees: { skills: SKILLS_VERIFIED, hooks: 'eeee4444' } } },
-    api,
-  );
-  problems.length === 1 &&
-  /repointed at different hooks content/.test(problems[0]) &&
-  problems[0].includes('dddd3333') &&
-  problems[0].includes('eeee4444')
-    ? ok('a tag with different hook code and the same skills is caught, naming both SHAs')
-    : bad(`changed hooks not caught: ${JSON.stringify(problems)}`);
-
-  // Both shapes of "nothing to compare": a missing trees key and an empty one. The checker must
-  // fail on each, and still pass the same entry when a tree is recorded (the first case above).
-  for (const [shape, trees] of [['an empty trees object', { trees: {} }], ['no trees key', {}]]) {
-    problems = await problemsOf(
-      { plugins: [entry('steady', 'opum-ai/steady-cli')] },
-      { steady: { ref: 'v1.0.0', ...trees } },
-      api,
-    );
-    problems.length === 1 && /records no trees/.test(problems[0])
+  // A baseline that cannot be compared is an error, never a pass.
+  for (const [shape, record] of [
+    ['no tree', {}],
+    ['an empty tree', { tree: '' }],
+    ['a short tree', { tree: TREE_VERIFIED.slice(0, 12) }],
+    ['an upper-case tree', { tree: TREE_VERIFIED.toUpperCase() }],
+    ['a tree that is not a string', { tree: [TREE_VERIFIED] }],
+  ]) {
+    problems = await run('steady', 'opum-ai/steady-cli', { steady: { ref: 'v1.0.0', ...record } });
+    problems.length === 1 && /no valid tree/.test(problems[0])
       ? ok(`a baseline with ${shape} fails instead of counting as verified`)
       : bad(`${shape} not caught: ${JSON.stringify(problems)}`);
   }
 
-  problems = await problemsOf(
-    { plugins: [entry('steady', 'opum-ai/steady-cli')] },
-    baselineFor('steady', 'v0.9.0'),
-    api,
-  );
+  for (const [shape, record] of [
+    ['only a leftover trees key', { trees: { skills: 'skills-1' } }],
+    ['a leftover trees key beside a matching tree', { tree: TREE_VERIFIED, trees: {} }],
+  ]) {
+    problems = await run('steady', 'opum-ai/steady-cli', { steady: { ref: 'v1.0.0', ...record } });
+    problems.length === 1 && /leftover "trees" key/.test(problems[0]) && /root tree SHA/.test(problems[0])
+      ? ok(`a baseline with ${shape} fails and says what to record`)
+      : bad(`${shape} not caught: ${JSON.stringify(problems)}`);
+  }
+
+  problems = await run('steady', 'opum-ai/steady-cli', baselineFor('steady', 'v0.9.0'));
   problems.length === 1 && /baseline is still for v0\.9\.0/.test(problems[0])
     ? ok('a pin bumped past its baseline fails instead of checking the wrong tag')
     : bad(`stale baseline not caught: ${JSON.stringify(problems)}`);
 
-  problems = await problemsOf({ plugins: [entry('steady', 'opum-ai/steady-cli')] }, {}, api);
+  problems = await run('steady', 'opum-ai/steady-cli', {});
   problems.length === 1 && /records no verified content/.test(problems[0])
     ? ok('a v-pin with no baseline at all fails, so a new entry cannot skip the check')
     : bad(`missing baseline not caught: ${JSON.stringify(problems)}`);
@@ -164,20 +160,7 @@ try {
     ? ok('branch pins, sha pins and local sources are out of scope, not fetched')
     : bad(`unexpected problems: ${JSON.stringify(problems)}`);
 
-  problems = await problemsOf(
-    { plugins: [entry('noskills', 'opum-ai/noskills-cli')] },
-    baselineFor('noskills'),
-    api,
-  );
-  problems.length === 1 && /has no skills\/ directory/.test(problems[0])
-    ? ok('a tag that resolves but carries no skills/ fails, not passes silently')
-    : bad(`missing skills dir: ${JSON.stringify(problems)}`);
-
-  problems = await problemsOf(
-    { plugins: [entry('gone', 'opum-ai/deleted-cli')] },
-    baselineFor('gone'),
-    api,
-  );
+  problems = await run('gone', 'opum-ai/deleted-cli');
   problems.length === 1 && /HTTP 404/.test(problems[0])
     ? ok('an unresolvable tag fails, not passes silently')
     : bad(`unresolvable tag: ${JSON.stringify(problems)}`);

@@ -27,8 +27,7 @@ const raw = {
 };
 const api = {
   '/repos/opum-ai/good-cli/git/ref/tags/v1.2.3': { object: { sha: 'commit1', type: 'commit' } },
-  '/repos/opum-ai/good-cli/git/commits/commit1': { tree: { sha: 'root1' } },
-  '/repos/opum-ai/good-cli/git/trees/root1': { tree: [{ path: 'skills', type: 'tree', sha: 'skills1' }] },
+  '/repos/opum-ai/good-cli/git/commits/commit1': { tree: { sha: '1111111111111111111111111111111111111111' } },
 };
 const serve = (table) =>
   createServer((req, res) => {
@@ -84,7 +83,7 @@ async function run(script, plugins, baselines = {}) {
 const tagPin = { name: 'good', source: { source: 'github', repo: 'opum-ai/good-cli', ref: 'v1.2.3' } };
 const branchPin = { name: 'styles', source: { source: 'github', repo: 'opum-ai/styles', ref: 'main' } };
 const droppedV = { name: 'good', source: { source: 'github', repo: 'opum-ai/good-cli', ref: '1.2.3' } };
-const baseline = { good: { ref: 'v1.2.3', trees: { skills: 'skills1' } } };
+const baseline = { good: { ref: 'v1.2.3', tree: '1111111111111111111111111111111111111111' } };
 
 try {
   // --- pin checker -------------------------------------------------------
