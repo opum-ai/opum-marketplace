@@ -1,18 +1,22 @@
 # Opum Marketplace
 
-Opum's public Claude Code plugin index: federated entries for the `lore` and
-`quest` CLI skills, original Claude Code output styles, plain-english-styles
-for clear, jargon-free reporting built on Simplified Technical English,
-diagram-skills for explaining and diagramming architectures, processes,
-decisions, data and plans with Mermaid, proof-skills for formal verification
-with TLA+ and Lean, housekeeping-skills for safe project, git, and harness
-cleanup, test-skills for sustainable test suites with rigor profiles and CI
-gates, and yaml-lsp for YAML language server support.
+Opum's public Claude Code plugin index: federated entries for the Opum Tasks
+and Opum Context CLI skills (`opum-lore` and `opum-quest` are their earlier
+names, frozen at 0.15.1), original Claude Code output styles,
+plain-english-styles for clear, jargon-free reporting built on Simplified
+Technical English, diagram-skills for explaining and diagramming
+architectures, processes, decisions, data and plans with Mermaid,
+proof-skills for formal verification with TLA+ and Lean, housekeeping-skills
+for safe project, git, and harness cleanup, test-skills for sustainable test
+suites with rigor profiles and CI gates, and yaml-lsp for YAML language
+server support.
+
+In Claude Code:
 
 ```
 /plugin marketplace add opum-ai/opum-marketplace
-/plugin install opum-lore@opum
-/plugin install opum-quest@opum
+/plugin install opum-tasks@opum
+/plugin install opum-context@opum
 /plugin install opum-output-styles@opum
 /plugin install plain-english-styles@opum
 /plugin install diagram-skills@opum
@@ -22,12 +26,22 @@ gates, and yaml-lsp for YAML language server support.
 /plugin install yaml-lsp@opum
 ```
 
+In Codex:
+
+```
+codex plugin marketplace add opum-ai/opum-marketplace
+codex plugin add opum-tasks@opum
+codex plugin add opum-context@opum
+```
+
+Install the other plugins the same way in each tool.
+
 ## What is here
 
 | Plugin | Lives in | Ships |
 |---|---|---|
-| `opum-lore` | `opum-ai/lore-cli` | the `lore` skill, cut by the same tag as the CLI it describes |
-| `opum-quest` | `opum-ai/quest-cli` | the `quest` skill, cut by the same tag as the CLI it describes |
+| `opum-tasks` | `opum-ai/opum-tasks` | the `tasks` skill, cut by the same tag as the CLI it describes |
+| `opum-context` | `opum-ai/opum-context` | the `context` skill, cut by the same tag as the CLI it describes |
 | `opum-output-styles` | `opum-ai/opum-output-styles` | original Claude Code output styles, including "Show Your Checks" |
 | `plain-english-styles` | `opum-ai/plain-english-styles` | three output styles (Beginner, Intermediate, Advanced) that report in clear, jargon-free language built on ASD-STE100 Simplified Technical English, pinned to the plugin's own release tag |
 | `diagram-skills` | `opum-ai/diagram-skills` | explain and diagram architectures, processes, decisions, data and plans with Mermaid in Markdown, pitched to the reader's level and checked for syntax, legibility, accessibility and truth |
@@ -35,6 +49,8 @@ gates, and yaml-lsp for YAML language server support.
 | `housekeeping-skills` | `opum-ai/housekeeping-skills` | project housekeeping for agentic engineering at five levels (Minimal to Immaculate): quest and lore sync, safe git landing and pruning with containment proofs, workspace, runtime and Claude Code harness cleanup, through a plan/apply engine with safety classes and undo |
 | `test-skills` | `opum-ai/test-skills` | sustainable test suites for agentic engineering: a test constitution with rigor profiles (R1 Minimal to R5 High-Assurance), lean test planning, mutation-kill-matrix audits, certified test-suite reduction with probation, CI gates and provable-coverage claims |
 | `yaml-lsp` | `opum-ai/yaml-lsp` | a YAML language server for Claude Code, powered by yaml-language-server: diagnostics, completions, hover, and validation for `.yaml` and `.yml`, pinned to the plugin's own release tag |
+| `opum-lore` | `opum-ai/lore-cli` | earlier name of `opum-context`, frozen at 0.15.1 for projects that still use the 0.15 CLI; for Opum Context 1.0 and later install `opum-context@opum` |
+| `opum-quest` | `opum-ai/quest-cli` | earlier name of `opum-tasks`, frozen at 0.15.1 for projects that still use the 0.15 CLI; for Opum Tasks 1.0 and later install `opum-tasks@opum` |
 
 ## Why the index is federated
 
@@ -44,23 +60,50 @@ Every entry here lives with the thing it describes.
 
 That is not tidiness. A skill that documents a CLI has to be cut by the same tag
 as the CLI, or it drifts into describing a version nobody has installed. Keeping
-the `lore` skill inside `lore-cli` makes that structurally impossible rather
-than merely discouraged.
+the `context` skill inside `opum-context` makes that structurally impossible
+rather than merely discouraged.
 
 A federated entry is added **in the same change that creates the plugin it names**.
 An index that lists a plugin which does not resolve is broken for everyone who
 adds the marketplace, so a federated entry is absent from `marketplace.json`
-until its plugin exists at the pinned tag. `opum-lore`, `opum-quest`,
+until its plugin exists at the pinned tag. `opum-tasks`, `opum-context`,
 `opum-output-styles`, `plain-english-styles`, `diagram-skills`, `proof-skills`,
-`housekeeping-skills`, `test-skills`, and `yaml-lsp` all resolve now.
+`housekeeping-skills`, `test-skills`, and `yaml-lsp` all resolve now, as do the
+frozen `opum-lore` and `opum-quest` at 0.15.1.
+
+## Moving from opum-lore and opum-quest
+
+The 1.0 CLIs are Opum Tasks and Opum Context, and the plugins of the same name
+replace `opum-lore` and `opum-quest`. Update the CLI and the project first,
+with the CLI's own `migrate` command, then install the new plugin and remove
+the old one:
+
+```
+/plugin install opum-tasks@opum
+/plugin install opum-context@opum
+/plugin uninstall opum-quest@opum
+/plugin uninstall opum-lore@opum
+```
+
+In Codex:
+
+```
+codex plugin add opum-tasks@opum
+codex plugin add opum-context@opum
+codex plugin remove opum-quest@opum
+codex plugin remove opum-lore@opum
+```
+
+Do not leave both installed: with both installed, each task is described by
+two skills, the 0.15 one and the 1.0 one, and they drift apart.
 
 ## Contributing
 
 This repository owns no plugin content directly — there is nothing to author
 or eval here. To change what ships:
 
-- **A skill's own behaviour** is a change in `lore-cli` or `quest-cli`, not
-  here.
+- **A skill's own behaviour** is a change in `opum-context` or `opum-tasks`,
+  not here.
 - **The index itself** — adding a plugin, moving a pin forward, correcting a
   description — is a change to `.claude-plugin/marketplace.json`. `check ·
   manifests` validates every entry's shape and, on any PR touching the file,

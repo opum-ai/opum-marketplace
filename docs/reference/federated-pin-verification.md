@@ -70,8 +70,9 @@ cannot read as verified with nothing compared.
 ## Why this also runs off-PR
 
 Because a tag can move with no change to this repository at all — someone
-force-pushes a new commit onto an existing tag in `lore-cli`, `quest-cli`, or
-`yaml-lsp` — `check-federated-content.mjs` also runs daily and on every push
+force-pushes a new commit onto an existing tag in `opum-tasks`,
+`opum-context`, `lore-cli`, `quest-cli`, or `yaml-lsp` —
+`check-federated-content.mjs` also runs daily and on every push
 to `dev`/`main`, not only on PRs that touch `marketplace.json`. A PR-only
 trigger would miss exactly the attack or mistake the baseline file exists to
 catch: content moving under a pin nobody here touched.

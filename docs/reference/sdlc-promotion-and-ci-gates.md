@@ -62,4 +62,4 @@ the required checks run on that exact SHA, then land it with the
 remote-tracking push above once they're green. See
 [Marketplace federation contract](marketplace-federation-contract.md) for
 what actually changes in this repository (the index) versus what changes in
-`lore-cli`/`quest-cli` (the CLIs and their skills).
+`opum-tasks`/`opum-context` (the CLIs and their skills).

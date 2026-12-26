@@ -10,23 +10,25 @@ generated:
 
 # Marketplace federation contract
 
-`opum-marketplace` is Opum's public Claude Code plugin index. It ships nine
-entries — `opum-lore` (the `lore` skill), `opum-quest` (the `quest` skill),
-`opum-output-styles`, `plain-english-styles`, `diagram-skills`, `proof-skills`,
-`housekeeping-skills`, `test-skills`, and `yaml-lsp` — and owns no plugin
-content directly.
+`opum-marketplace` is Opum's public Claude Code plugin index. It ships eleven
+entries — `opum-tasks` (the `tasks` skill), `opum-context` (the `context`
+skill), `opum-output-styles`, `plain-english-styles`, `diagram-skills`,
+`proof-skills`, `housekeeping-skills`, `test-skills`, and `yaml-lsp`, plus
+`opum-lore` and `opum-quest`, the earlier names of the first two, frozen at
+0.15.1 — and owns no plugin content directly.
 `.claude-plugin/marketplace.json` is the whole product: each entry points at
 the repository that actually implements and ships the thing it names
-(`lore-cli` for `opum-lore`, `quest-cli` for `opum-quest`, and
-`opum-output-styles`, `plain-english-styles`, `diagram-skills`, `proof-skills`,
-`housekeeping-skills`, `test-skills` and `yaml-lsp` for the entries of the same
-name), pinned to a tag.
+(`opum-tasks` for `opum-tasks`, `opum-context` for `opum-context`, `lore-cli`
+for `opum-lore` and `quest-cli` for `opum-quest` — the frozen earlier names —
+and `opum-output-styles`, `plain-english-styles`, `diagram-skills`,
+`proof-skills`, `housekeeping-skills`, `test-skills` and `yaml-lsp` for the
+entries of the same name), pinned to a tag.
 
 ## Why federated, not vendored
 
 A skill that documents a CLI has to be cut by the same tag as the CLI, or it
-drifts into describing a version nobody has installed. Keeping the `lore`
-skill inside `lore-cli` (and `quest` inside `quest-cli`) makes that
+drifts into describing a version nobody has installed. Keeping the `context`
+skill inside `opum-context` (and `tasks` inside `opum-tasks`) makes that
 structurally impossible rather than merely discouraged — there is no
 opportunity for this repository's copy of a skill to diverge from the CLI
 release it describes, because there is no copy.
@@ -38,7 +40,7 @@ everyone who adds the marketplace, so an entry is absent from
 
 ## Two agent runtimes, one source of truth
 
-This repository serves both Claude Code and Codex CLI from the same nine
+This repository serves both Claude Code and Codex CLI from the same eleven
 plugins, but the two runtimes read genuinely different manifest contracts —
 they are not two names for the same file. Claude Code resolves plugins from
 `.claude-plugin/marketplace.json`; Codex resolves plugins from
@@ -67,8 +69,8 @@ against the marketplace entry's declared name — confirmed by installing
 
 ## What changes here versus elsewhere
 
-- **A skill's own behaviour** (what `lore` or `quest` actually does) is a
-  change in `lore-cli` or `quest-cli`, never here.
+- **A skill's own behaviour** (what `context` or `tasks` actually does) is a
+  change in `opum-context` or `opum-tasks`, never here.
 - **The index itself** — adding a plugin, moving a pin forward, correcting a
   description — is a change to `.claude-plugin/marketplace.json`, validated
   by the `check · manifests` CI job (see
