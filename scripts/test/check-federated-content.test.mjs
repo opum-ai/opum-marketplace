@@ -28,6 +28,8 @@ const repos = {
   'opum-ai/light-cli': { commit: 'commit3', rootTree: 'tree3', skills: SKILLS_VERIFIED },
   // Resolves, but has no skills/ directory at its root.
   'opum-ai/noskills-cli': { tagObj: 'tag4', commit: 'commit4', rootTree: 'tree4', skills: null },
+  // Same skill content, different hook code.
+  'opum-ai/rehooked-cli': { tagObj: 'tag5', commit: 'commit5', rootTree: 'tree5', skills: SKILLS_VERIFIED, hooks: 'dddd3333' },
 };
 
 const server = createServer((req, res) => {
@@ -48,6 +50,7 @@ const server = createServer((req, res) => {
     if (req.url === `/repos/${repo}/git/trees/${c.rootTree}`) {
       const tree = [{ path: 'src', type: 'tree', sha: 'cccc2222' }];
       if (c.skills) tree.push({ path: 'skills', type: 'tree', sha: c.skills });
+      if (c.hooks) tree.push({ path: 'hooks', type: 'tree', sha: c.hooks });
       return send({ tree });
     }
   }
@@ -106,6 +109,18 @@ try {
   problems[0].includes(SKILLS_VERIFIED)
     ? ok('a tag repointed at different skill content is caught, naming both SHAs')
     : bad(`repointed tag not caught: ${JSON.stringify(problems)}`);
+
+  problems = await problemsOf(
+    { plugins: [entry('rehooked', 'opum-ai/rehooked-cli')] },
+    { rehooked: { ref: 'v1.0.0', trees: { skills: SKILLS_VERIFIED, hooks: 'eeee4444' } } },
+    api,
+  );
+  problems.length === 1 &&
+  /repointed at different hooks content/.test(problems[0]) &&
+  problems[0].includes('dddd3333') &&
+  problems[0].includes('eeee4444')
+    ? ok('a tag with different hook code and the same skills is caught, naming both SHAs')
+    : bad(`changed hooks not caught: ${JSON.stringify(problems)}`);
 
   // Both shapes of "nothing to compare": a missing trees key and an empty one. The checker must
   // fail on each, and still pass the same entry when a tree is recorded (the first case above).

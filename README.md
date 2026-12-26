@@ -34,13 +34,13 @@ codex plugin add opum-tasks@opum
 codex plugin add opum-context@opum
 ```
 
-Install the other plugins the same way in each tool.
+Install the other plugins the same way.
 
 ## What is here
 
 | Plugin | Lives in | Ships |
 |---|---|---|
-| `opum-tasks` | `opum-ai/opum-tasks` | the `tasks` skill, cut by the same tag as the CLI it describes |
+| `opum-tasks` | `opum-ai/opum-tasks` | the `tasks` and `migrate-from-backlog` skills, cut by the same tag as the CLI they describe |
 | `opum-context` | `opum-ai/opum-context` | the `context` skill, cut by the same tag as the CLI it describes |
 | `opum-output-styles` | `opum-ai/opum-output-styles` | original Claude Code output styles, including "Show Your Checks" |
 | `plain-english-styles` | `opum-ai/plain-english-styles` | three output styles (Beginner, Intermediate, Advanced) that report in clear, jargon-free language built on ASD-STE100 Simplified Technical English, pinned to the plugin's own release tag |
@@ -76,11 +76,15 @@ frozen `opum-lore` and `opum-quest` at 0.15.1.
 Opum Tasks and Opum Context replace Quest and Lore, and the plugins
 `opum-tasks` and `opum-context` replace `opum-quest` and `opum-lore`.
 
-1. Install the new plugins, as shown above.
-2. Move each project with `opum-tasks migrate` and `opum-context migrate`.
-3. Remove the old plugins only when all of your projects have moved. An
-   installed plugin applies to every project you open, and a project that
-   still uses the 0.15 CLI needs the old one.
+1. Install the 1.0 CLIs: `npm install -g @opum-ai/tasks @opum-ai/context`.
+   They install beside `quest` and `lore`.
+2. Install the new plugins, as shown above.
+3. Move each project: commit your work, run `opum-tasks migrate` and commit,
+   then `opum-context migrate` and commit. Add `--dry-run` to see the plan
+   first.
+4. Remove the old plugins only when all of your projects have moved. A plugin
+   installed for your user applies to every project you open, and a project
+   that still uses the 0.15 CLI needs the old one.
 
 While both are installed, each job is described by two skills. Name the one
 you want: `quest` and `lore` for a project that has not moved, `tasks` and
@@ -99,6 +103,9 @@ In Codex:
 codex plugin remove opum-quest@opum
 codex plugin remove opum-lore@opum
 ```
+
+`opum-quest` and `opum-lore` stay listed at 0.15.1 for now and will leave this
+marketplace later.
 
 ## Contributing
 
