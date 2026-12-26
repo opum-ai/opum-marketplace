@@ -589,7 +589,7 @@ ok(`${optOutsListed} opt-out(s) listed above`);
 !existsSync(path.join(wfDir, '..', 'actions')) ? ok('no local composite actions exist under .github/actions (their env: and run: would not be read)') : no('.github/actions exists: a local composite action is not read by this checker');
 stepCount >= 25 ? ok(`read ${stepCount} steps across ${files.length} workflows`) : no(`read only ${stepCount} steps; the reader is not seeing the workflows`);
 checkouts === 4 ? ok('found all 4 actions/checkout steps') : no(`expected 4 checkout steps, found ${checkouts}`);
-installs === 2 ? ok('found both npm install steps') : no(`expected 2 npm install steps, found ${installs}`);
+installs === 3 ? ok('found all 3 npm install steps') : no(`expected 3 npm install steps, found ${installs}`);
 readers === 2 ? ok('both Quest-version steps go through read-quest-version.sh') : no(`expected 2 steps using read-quest-version.sh, found ${readers}`);
 runBlocks >= 10 ? ok(`read ${runBlocks} run: bodies`) : no(`read only ${runBlocks} run: bodies`);
 

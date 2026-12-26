@@ -73,7 +73,7 @@ const bad = (label) => {
   console.log(`  FAIL ${label}`);
 };
 
-const entry = (name, repo) => ({ name, source: { source: 'github', repo, ref: 'v1.0.0' } });
+const entry = (name, repo) => ({ name, source: { source: 'url', url: `https://github.com/${repo}.git`, ref: 'v1.0.0' } });
 const baselineFor = (name, ref = 'v1.0.0') => ({ [name]: { ref, tree: TREE_VERIFIED } });
 
 await new Promise((resolve) => server.listen(0, resolve));
@@ -145,20 +145,27 @@ try {
     ? ok('a v-pin with no baseline at all fails, so a new entry cannot skip the check')
     : bad(`missing baseline not caught: ${JSON.stringify(problems)}`);
 
-  problems = await problemsOf(
-    {
-      plugins: [
-        { name: 'branchpin', source: { source: 'github', repo: 'opum-ai/x', ref: 'main' } },
-        { name: 'shaonly', source: { source: 'github', repo: 'opum-ai/x', sha: 'deadbeef' } },
-        { name: 'local', source: './' },
-      ],
-    },
-    {},
-    api,
-  );
-  problems.length === 0
-    ? ok('branch pins, sha pins and local sources are out of scope, not fetched')
-    : bad(`unexpected problems: ${JSON.stringify(problems)}`);
+  // OMARK-117: an entry this checker cannot read is a problem, with a baseline or without.
+  for (const [shape, source] of [
+    ['a "github" source', { source: 'github', repo: 'opum-ai/steady-cli', ref: 'v1.0.0' }],
+    ['a branch pin', { source: 'url', url: 'https://github.com/opum-ai/steady-cli.git', ref: 'main' }],
+    ['a local path', './'],
+  ]) {
+    problems = await problemsOf({ plugins: [{ name: 'odd', source }] }, baselineFor('odd'), api);
+    problems.length === 1 && problems[0].startsWith('odd: ')
+      ? ok(`${shape} fails by name`)
+      : bad(`${shape} not caught: ${JSON.stringify(problems)}`);
+  }
+
+  problems = await run('steady', 'opum-ai/steady-cli', { $comment: ['x'], ...baselineFor('steady'), ...baselineFor('removed') });
+  problems.length === 1 && /^removed: .*no entry of that name/.test(problems[0])
+    ? ok('a baseline for an entry that the list does not have fails by name')
+    : bad(`orphan baseline not caught: ${JSON.stringify(problems)}`);
+
+  problems = await problemsOf({ plugins: [] }, {}, api);
+  problems.length === 1 && /nothing was resolved/.test(problems[0])
+    ? ok('an empty list fails')
+    : bad(`empty list: ${JSON.stringify(problems)}`);
 
   problems = await run('gone', 'opum-ai/deleted-cli');
   problems.length === 1 && /HTTP 404/.test(problems[0])

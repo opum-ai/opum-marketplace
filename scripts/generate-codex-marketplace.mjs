@@ -10,10 +10,11 @@
 // resolves plugins from .agents/plugins/marketplace.json alone (confirmed
 // empirically against codex-cli 0.155.1 - `codex plugin list --json
 // --available` returned zero entries from a valid .claude-plugin manifest
-// with no .agents/plugins one present). Its plugin-source schema also uses
-// different field names than Claude's: {source: "github", repo, ref} has no
-// meaning to Codex, which needs {source: "url", url: "<full .git URL>", ref}
-// - an unrecognized source.source value is dropped from `available` with no
+// with no .agents/plugins one present). Its plugin-source schema is stricter
+// than Claude's: {source: "github", repo, ref} has no meaning to Codex, which
+// needs {source: "url", url: "<full .git URL>", ref} - the form Claude's list
+// also uses since OMARK-117 - and an unrecognized source.source value is
+// dropped from `available` with no
 // error anywhere, so a hand-written file with the wrong shape looks clean
 // and serves nothing. OPAG-421 (routed via opum-agent).
 //
@@ -23,22 +24,21 @@
 // against the marketplace entry's own "name" field - confirmed by installing
 // opum-lore and opum-quest end to end from a clean, isolated CODEX_HOME.
 
+import { readSource } from './federated-source.mjs';
+
 // Single source of truth: throws rather than silently dropping an entry this
 // generator does not yet know how to translate, so an unsupported source
 // kind is a build failure, not a plugin quietly missing from Codex's index.
 export function mapEntryForCodex(p) {
-  const s = p.source;
-  if (!s || typeof s !== 'object' || s.source !== 'github') {
-    throw new Error(`${p.name}: generate-codex-marketplace only knows how to translate a "github" source, got ${JSON.stringify(s)}`);
-  }
-  if (!s.ref) {
-    throw new Error(`${p.name}: no ref pinned - Codex's manifest must pin the same release tag as Claude's`);
+  const s = readSource(p.source);
+  if (s.error) {
+    throw new Error(`${p.name}: ${s.error}`);
   }
   return {
     name: p.name,
     source: {
       source: 'url',
-      url: `https://github.com/${s.repo}.git`,
+      url: p.source.url,
       ref: s.ref,
     },
     policy: {

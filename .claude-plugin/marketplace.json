@@ -15,8 +15,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/diagram-skills",
+        "source": "url",
+        "url": "https://github.com/opum-ai/diagram-skills.git",
         "ref": "v0.1.0"
       },
       "category": "documentation",
@@ -30,8 +30,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/housekeeping-skills",
+        "source": "url",
+        "url": "https://github.com/opum-ai/housekeeping-skills.git",
         "ref": "v0.1.0"
       },
       "category": "workflow",
@@ -45,8 +45,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/opum-context",
+        "source": "url",
+        "url": "https://github.com/opum-ai/opum-context.git",
         "ref": "v1.0.1"
       },
       "category": "documentation",
@@ -59,8 +59,8 @@
         "name": "Opum AI"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/lore-cli",
+        "source": "url",
+        "url": "https://github.com/opum-ai/lore-cli.git",
         "ref": "v0.15.1"
       },
       "category": "documentation",
@@ -73,8 +73,8 @@
         "name": "Opum AI"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/opum-output-styles",
+        "source": "url",
+        "url": "https://github.com/opum-ai/opum-output-styles.git",
         "ref": "v0.1.0"
       },
       "category": "productivity",
@@ -87,8 +87,8 @@
         "name": "Opum AI"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/quest-cli",
+        "source": "url",
+        "url": "https://github.com/opum-ai/quest-cli.git",
         "ref": "v0.15.1"
       },
       "category": "workflow",
@@ -102,8 +102,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/opum-tasks",
+        "source": "url",
+        "url": "https://github.com/opum-ai/opum-tasks.git",
         "ref": "v1.0.1"
       },
       "category": "workflow",
@@ -117,8 +117,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/plain-english-styles",
+        "source": "url",
+        "url": "https://github.com/opum-ai/plain-english-styles.git",
         "ref": "v0.2.0"
       },
       "category": "productivity",
@@ -132,8 +132,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/proof-skills",
+        "source": "url",
+        "url": "https://github.com/opum-ai/proof-skills.git",
         "ref": "v0.1.1"
       },
       "category": "verification",
@@ -147,8 +147,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/test-skills",
+        "source": "url",
+        "url": "https://github.com/opum-ai/test-skills.git",
         "ref": "v0.1.1"
       },
       "category": "verification",
@@ -162,8 +162,8 @@
         "url": "https://github.com/opum-ai"
       },
       "source": {
-        "source": "github",
-        "repo": "opum-ai/yaml-lsp",
+        "source": "url",
+        "url": "https://github.com/opum-ai/yaml-lsp.git",
         "ref": "v0.1.0"
       },
       "category": "development",

@@ -82,7 +82,8 @@ Opum Tasks and Opum Context replace Quest and Lore, and the plugins
 3. Move each project: commit your work, run `opum-tasks migrate` and commit,
    then `opum-context migrate` and commit. Add `--dry-run` to see the plan
    first. Until you run `migrate`, 1.0 reads a 0.15 project but refuses to
-   write to it. In a project that has moved, 0.15 stops.
+   write to it. In a project that has moved, 0.15 stops. Do not run `quest init`
+   or `lore init` there: that creates a second, empty folder.
 4. Remove the old plugins only when all of your projects have moved. A plugin
    installed for your user applies to every project you open, and a project
    that still uses the 0.15 CLI needs the old one.
@@ -119,7 +120,8 @@ or eval here. To change what ships:
   description — is a change to `.claude-plugin/marketplace.json`. `check ·
   manifests` validates every entry's shape and, on any PR touching the file,
   fetches each pinned tag live to confirm its own `plugin.json` actually
-  declares the version being pinned.
+  declares the version being pinned. It also installs every entry with Claude
+  Code without an SSH key, so each source is an `https` URL.
 
 **This repository is public.** Nothing in it may carry an absolute machine
 path, a username, an internal hostname, or a credential.
