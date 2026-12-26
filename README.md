@@ -34,7 +34,7 @@ codex plugin add opum-tasks@opum
 codex plugin add opum-context@opum
 ```
 
-Install the other plugins the same way.
+Install the other skill plugins the same way.
 
 ## What is here
 
@@ -81,7 +81,8 @@ Opum Tasks and Opum Context replace Quest and Lore, and the plugins
 2. Install the new plugins, as shown above.
 3. Move each project: commit your work, run `opum-tasks migrate` and commit,
    then `opum-context migrate` and commit. Add `--dry-run` to see the plan
-   first.
+   first. Until you run `migrate`, 1.0 reads a 0.15 project but refuses to
+   write to it. In a project that has moved, 0.15 stops.
 4. Remove the old plugins only when all of your projects have moved. A plugin
    installed for your user applies to every project you open, and a project
    that still uses the 0.15 CLI needs the old one.

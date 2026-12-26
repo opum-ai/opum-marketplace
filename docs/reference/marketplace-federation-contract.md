@@ -11,9 +11,10 @@ generated:
 # Marketplace federation contract
 
 `opum-marketplace` is Opum's public Claude Code plugin index. It ships eleven
-entries — `opum-tasks` (the `tasks` skill), `opum-context` (the `context`
-skill), `opum-output-styles`, `plain-english-styles`, `diagram-skills`,
-`proof-skills`, `housekeeping-skills`, `test-skills`, and `yaml-lsp`, plus
+entries — `opum-tasks` (the `tasks` and `migrate-from-backlog` skills),
+`opum-context` (the `context` skill), `opum-output-styles`,
+`plain-english-styles`, `diagram-skills`, `proof-skills`,
+`housekeeping-skills`, `test-skills`, and `yaml-lsp`, plus
 `opum-lore` and `opum-quest`, the earlier names of the first two, frozen at
 0.15.1 — and owns no plugin content directly.
 `.claude-plugin/marketplace.json` is the whole product: each entry points at
