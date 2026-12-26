@@ -73,14 +73,22 @@ frozen `opum-lore` and `opum-quest` at 0.15.1.
 
 ## Moving from opum-lore and opum-quest
 
-The 1.0 CLIs are Opum Tasks and Opum Context, and the plugins of the same name
-replace `opum-lore` and `opum-quest`. Update the CLI and the project first,
-with the CLI's own `migrate` command, then install the new plugin and remove
-the old one:
+Opum Tasks and Opum Context replace Quest and Lore, and the plugins
+`opum-tasks` and `opum-context` replace `opum-quest` and `opum-lore`.
+
+1. Install the new plugins, as shown above.
+2. Move each project with `opum-tasks migrate` and `opum-context migrate`.
+3. Remove the old plugins only when all of your projects have moved. An
+   installed plugin applies to every project you open, and a project that
+   still uses the 0.15 CLI needs the old one.
+
+While both are installed, each job is described by two skills. Name the one
+you want: `quest` and `lore` for a project that has not moved, `tasks` and
+`context` for one that has.
+
+When your last project has moved, in Claude Code:
 
 ```
-/plugin install opum-tasks@opum
-/plugin install opum-context@opum
 /plugin uninstall opum-quest@opum
 /plugin uninstall opum-lore@opum
 ```
@@ -88,14 +96,9 @@ the old one:
 In Codex:
 
 ```
-codex plugin add opum-tasks@opum
-codex plugin add opum-context@opum
 codex plugin remove opum-quest@opum
 codex plugin remove opum-lore@opum
 ```
-
-Do not leave both installed: with both installed, each task is described by
-two skills, the 0.15 one and the 1.0 one, and they drift apart.
 
 ## Contributing
 
