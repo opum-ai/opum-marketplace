@@ -21,13 +21,11 @@ mutable: re-creating one over different content is silent, and every
 consumer of this marketplace follows it without knowing it moved
 (OMARK-43/OMARK-44).
 
-`scripts/federated-pin-baselines.json` is the second check. It records each
-pinned entry's resolved content subtree SHA, not the tag name — the actual
-tree content the plugin ships. That is `skills/` for the skill-shaped
-plugins, `output-styles/` for the output-style plugins such as
-`plain-english-styles`, and `.claude-plugin/` for `yaml-lsp`, which ships no
-skills directory and whose behaviour lives in its manifest.
-`scripts/check-federated-content.mjs` re-resolves the live tag's subtree SHA
+`scripts/federated-pin-baselines.json` is the second check. For each pinned
+entry it records `tree`: the root tree SHA of the commit the tag peels to,
+not the tag name. Every entry ships its whole repository at the tag, so that
+one value covers everything the plugin ships, a folder added later included.
+`scripts/check-federated-content.mjs` re-resolves the live tag's root tree
 and compares it against the recorded baseline.
 
 ## The playbook for bumping a pin
@@ -37,13 +35,10 @@ Bumping `marketplace.json`'s pinned tag for an entry and updating
 
 1. Confirm the new tag's `plugin.json` declares the version being pinned
    (what `check · manifests`'s live-fetch step verifies).
-2. Re-verify the new tag's recorded subtree content (`skills/` for the
-   skill-shaped plugins, `output-styles/` for the output-style plugins such
-   as `plain-english-styles`, `.claude-plugin/` for `yaml-lsp`) is what you
-   intend to ship — read it, don't assume the version bump alone means the
-   plugin content is right.
+2. Re-verify that the new tag's content is what you intend to ship — read
+   it, don't assume the version bump alone means the plugin content is right.
 3. Update `scripts/federated-pin-baselines.json` with the newly-resolved
-   subtree SHA in the **same commit** as the pin bump.
+   root tree SHA in the **same commit** as the pin bump.
 
 Skipping step 3 fails the content check on purpose, rather than silently
 passing against the wrong tag — that is the point of the baseline file
@@ -64,14 +59,16 @@ acceptance criterion asks for two things instead:
    in-invocation evidence the run actually read the bumped entry, rather than
    reaching `NOTHING WAS RESOLVED` or skipping it as out of scope.
 
-A baseline that records no trees is itself refused (OMARK-96), so an entry
+A baseline without a valid `tree` (40 lowercase hex characters), or with a
+leftover `trees` key, is itself refused (OMARK-96, OMARK-116), so an entry
 cannot read as verified with nothing compared.
 
 ## Why this also runs off-PR
 
 Because a tag can move with no change to this repository at all — someone
-force-pushes a new commit onto an existing tag in `lore-cli`, `quest-cli`, or
-`yaml-lsp` — `check-federated-content.mjs` also runs daily and on every push
+force-pushes a new commit onto an existing tag in `opum-tasks`,
+`opum-context`, `lore-cli`, `quest-cli`, or `yaml-lsp` —
+`check-federated-content.mjs` also runs daily and on every push
 to `dev`/`main`, not only on PRs that touch `marketplace.json`. A PR-only
 trigger would miss exactly the attack or mistake the baseline file exists to
 catch: content moving under a pin nobody here touched.

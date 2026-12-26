@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Fails when a federated entry's pinned tag no longer resolves to the skill
-// content we recorded having verified.
+// Fails when a federated entry's pinned tag no longer resolves to the content
+// we recorded having verified.
 //
 // The gap this closes: check-federated-pins.mjs asks "does this tag resolve,
 // and does its plugin.json declare the version the pin names". Both stay true
@@ -11,14 +11,16 @@
 // to be unchanged, and nothing in CI could have told us if it had not been.
 //
 // So this check resolves the chain the way you would by hand -
-//   refs/tags/<ref> -> tag object -> commit -> root tree -> skills subtree
-// - and compares the resolved subtree SHA against scripts/federated-pin-baselines.json.
-// A git tree SHA is a hash of the content beneath it, so an equal SHA is proof
-// of byte-identity, not evidence of it.
+//   refs/tags/<ref> -> tag object -> commit -> root tree
+// - and compares the root tree SHA against `tree` in
+// scripts/federated-pin-baselines.json. Every entry ships its whole repository
+// at the tag, so the root tree is everything a plugin ships, a folder added
+// later included. A git tree SHA is a hash of the content beneath it, so an
+// equal SHA is proof of byte-identity, not evidence of it.
 //
 // The no-edit property for legitimate re-tags is kept on purpose: re-creating a
-// tag over IDENTICAL content resolves to the same subtree and passes untouched.
-// Only a repoint that actually changes the skill fails.
+// tag over IDENTICAL content resolves to the same root tree and passes
+// untouched. Only a repoint that actually changes the content fails.
 
 import { classifyEntry } from './check-federated-pins.mjs';
 
@@ -26,7 +28,7 @@ const DEFAULT_API_BASE = 'https://api.github.com';
 
 function headers() {
   const h = { 'User-Agent': 'opum-marketplace-ci', Accept: 'application/vnd.github+json' };
-  // Unauthenticated is 60 requests/hour and this spends ~4 per entry. CI has
+  // Unauthenticated is 60 requests/hour and this spends up to 3 per entry. CI has
   // GITHUB_TOKEN; locally, `GITHUB_TOKEN=$(gh auth token)` avoids the cliff.
   const token = process.env.GITHUB_TOKEN;
   if (token) h.Authorization = `Bearer ${token}`;
@@ -52,9 +54,9 @@ async function get(apiBase, path) {
   }
 }
 
-// tag ref -> tag object (if annotated) -> commit -> root tree -> named subtree.
-// Returns {sha} for the requested subtree, or {error}.
-export async function resolveSubtree(apiBase, repo, ref, subtree) {
+// tag ref -> tag object (if annotated) -> commit -> root tree.
+// Returns {tree, commit}, or {error}.
+export async function resolveTree(apiBase, repo, ref) {
   const tagName = ref.replace(/^refs\/tags\//, '');
   const refRes = await get(apiBase, `/repos/${repo}/git/ref/tags/${encodeURIComponent(tagName)}`);
   if (refRes.error) return { error: refRes.error };
@@ -74,12 +76,7 @@ export async function resolveSubtree(apiBase, repo, ref, subtree) {
   const rootTree = commitRes.json.tree?.sha;
   if (!rootTree) return { error: `commit ${commitSha} in ${repo} has no tree` };
 
-  const treeRes = await get(apiBase, `/repos/${repo}/git/trees/${rootTree}`);
-  if (treeRes.error) return { error: treeRes.error };
-  const entry = (treeRes.json.tree || []).find((e) => e.path === subtree && e.type === 'tree');
-  if (!entry) return { error: `${ref} in ${repo} has no ${subtree}/ directory at its root` };
-
-  return { sha: entry.sha, commit: commitSha };
+  return { tree: rootTree, commit: commitSha };
 }
 
 // null = nothing to check or the entry is good; a string = the problem.
@@ -95,24 +92,24 @@ export async function checkEntry(p, baselines, apiBase = DEFAULT_API_BASE) {
 
   const baseline = baselines[p.name];
   if (!baseline) {
-    return `${p.name}: pinned to ${s.ref} but scripts/federated-pin-baselines.json records no verified content for it. Resolve ${s.ref}'s skills/ subtree, confirm it is what you mean to ship, and record it - an unrecorded pin cannot be told apart from a repointed one.`;
+    return `${p.name}: pinned to ${s.ref} but scripts/federated-pin-baselines.json records no verified content for it. Resolve ${s.ref}'s root tree, confirm the content is what you mean to ship, and record it as "tree" - an unrecorded pin cannot be told apart from a repointed one.`;
   }
   if (baseline.ref !== s.ref) {
-    return `${p.name}: pin moved to ${s.ref} but the recorded baseline is still for ${baseline.ref}. Re-verify the new tag's skills/ content and update scripts/federated-pin-baselines.json in the same change that moves the pin.`;
+    return `${p.name}: pin moved to ${s.ref} but the recorded baseline is still for ${baseline.ref}. Re-verify the new tag's content and update scripts/federated-pin-baselines.json in the same change that moves the pin.`;
   }
 
-  // A baseline with no trees compares nothing, and an entry that compared nothing would still
-  // be counted as verified (OMARK-96, OMARK-93 review NIT 5).
-  const trees = Object.entries(baseline.trees || {});
-  if (trees.length === 0) {
-    return `${p.name}: the baseline for ${s.ref} records no trees, so nothing would be compared and the entry would still read as verified. Record at least the skills/ subtree SHA in scripts/federated-pin-baselines.json.`;
+  // A baseline that cannot be compared is an error: an entry that compared
+  // nothing would still be counted as verified (OMARK-96, OMARK-93 review NIT 5).
+  if ('trees' in baseline) {
+    return `${p.name}: the baseline for ${s.ref} has a leftover "trees" key, which is no longer read. Remove it and record "tree", the root tree SHA of the commit ${s.ref} peels to, in scripts/federated-pin-baselines.json.`;
   }
-  for (const [subtree, expected] of trees) {
-    const got = await resolveSubtree(apiBase, s.repo, s.ref, subtree);
-    if (got.error) return `${p.name}: ${got.error}`;
-    if (got.sha !== expected) {
-      return `${p.name}: ${s.ref} in ${s.repo} now resolves ${subtree}/ to ${got.sha}, but the verified baseline is ${expected}. The tag was repointed at different ${subtree} content - a tag name is mutable, so this moved without any change to this repository. Re-verify the content and update the baseline deliberately if the move was intended; do not update it to make this check pass.`;
-    }
+  if (typeof baseline.tree !== 'string' || !/^[0-9a-f]{40}$/.test(baseline.tree)) {
+    return `${p.name}: the baseline for ${s.ref} has no valid tree, so there is nothing to compare. Record "tree", the root tree SHA (40 lowercase hex characters) of the commit ${s.ref} peels to, in scripts/federated-pin-baselines.json.`;
+  }
+  const got = await resolveTree(apiBase, s.repo, s.ref);
+  if (got.error) return `${p.name}: ${got.error}`;
+  if (got.tree !== baseline.tree) {
+    return `${p.name}: ${s.ref} in ${s.repo} now resolves to root tree ${got.tree}, but the verified baseline is ${baseline.tree}. The tag was repointed at different content - a tag name is mutable, so this moved without any change to this repository. Re-verify the content and update the baseline deliberately if the move was intended; do not update it to make this check pass.`;
   }
   return null;
 }
@@ -126,7 +123,7 @@ export async function checkMarketplace(market, baselines, apiBase = DEFAULT_API_
     if (scope === 'skipped') skipped.push({ name: p.name, reason });
     const problem = await checkEntry(p, baselines, apiBase);
     if (problem) problems.push(problem);
-    // verified means "this run resolved its subtree and it matched", not
+    // verified means "this run resolved its root tree and it matched", not
     // "a baseline exists for it". The old code reported the baselines file's
     // KEYS, so it named entries as verified on a run that fetched none of them.
     else if (scope === 'checked') verified.push(p.name);

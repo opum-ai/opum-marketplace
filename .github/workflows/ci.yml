@@ -215,8 +215,8 @@ jobs:
       # on 2026-09-10/11 (OMARK-43); the skill content happened to be unchanged,
       # and nothing here could have told us if it had not been.
       #
-      # So this resolves the chain (tag ref -> tag object -> commit -> root tree
-      # -> skills subtree) and compares against the SHAs recorded in
+      # So this resolves the chain (tag ref -> tag object -> commit -> root tree)
+      # and compares everything the plugin ships, as one root tree SHA, against
       # scripts/federated-pin-baselines.json. A git tree SHA hashes the content
       # beneath it, so an equal SHA is proof of byte-identity, not evidence of it.
       #
@@ -225,7 +225,7 @@ jobs:
       # On a PR it runs when the index or the baselines changed; on the daily
       # schedule and on pushes to dev/main it always runs, which is what
       # actually catches a repoint.
-      - name: Federated entries still resolve to the verified skill content
+      - name: Federated entries still resolve to everything verified as shipped
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
@@ -262,10 +262,11 @@ jobs:
   #   - lore comes from the opum-lore federated pin in marketplace.json. This
   #     repository's whole purpose is to serve a skill cut from the same
   #     release tag as the CLI it describes, and the pin is held at whatever
-  #     is npm-published (OMARK-47/48/49). Installing that exact version here
-  #     means the docs bundle is checked by the CLI the index actually serves,
-  #     and a pin bumped ahead of npm publish fails this job on the install
-  #     step instead of pointing consumers at a release nobody can get.
+  #     is npm-published (OMARK-47/48/49). The version installed here comes from
+  #     the frozen opum-lore entry, so this job must be changed before that
+  #     entry leaves the index. A pin bumped ahead of npm publish fails this job
+  #     on the install step instead of pointing consumers at a release nobody
+  #     can get.
   #   - quest comes from the managed block in CLAUDE.md, the same derivation
   #     the tracker job below uses. It is installed because .lore/config.toml
   #     sets [tracker] backend = "quest", and lore's quest adapter shells out
