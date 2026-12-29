@@ -13,6 +13,8 @@ server support.
 
 In Claude Code:
 
+Needs Claude Code 2.1.288 or newer. To update: `claude update`.
+
 ```
 /plugin marketplace add opum-ai/opum-marketplace
 /plugin install opum-tasks@opum
@@ -27,6 +29,8 @@ In Claude Code:
 ```
 
 In Codex:
+
+Needs Codex 0.138.0 or newer. To update, if you installed Codex with npm: `npm install -g @openai/codex@latest`.
 
 ```
 codex plugin marketplace add opum-ai/opum-marketplace

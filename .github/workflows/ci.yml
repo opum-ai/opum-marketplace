@@ -262,6 +262,8 @@ jobs:
       # schedule and on pushes to dev/main it always runs. Claude Code is installed
       # like the other tools, without lifecycle scripts, and started through the
       # package's own cli-wrapper.cjs. This step has no token in its environment.
+      # It runs twice: with the pinned version, and with the oldest one the plugins
+      # need, which installer.json names (OMARK-123).
       - name: Every entry installs with claude without an SSH key
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -276,14 +278,18 @@ jobs:
               echo "::error::no merge base between $base and HEAD - cannot tell what this PR changed."
               exit 1
             fi
-            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json scripts/federated-source.mjs scripts/install-without-key.mjs .github/workflows/ci.yml)
+            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json scripts/federated-source.mjs scripts/install-without-key.mjs installer.json .github/workflows/ci.yml)
             if [ -z "$changed" ]; then
               echo "list, baselines and install scripts unchanged in this PR; the scheduled run covers the rest."
               exit 0
             fi
           fi
-          npm install -g --ignore-scripts "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
-          CLAUDE_BIN="$(npm root -g)/@anthropic-ai/claude-code/cli-wrapper.cjs" node scripts/install-without-key.mjs
+          oldest=$(node -p 'JSON.parse(require("fs").readFileSync("installer.json", "utf8")).minVersions.claude')
+          for version in "$CLAUDE_CODE_VERSION" "$oldest"; do
+            echo "Claude Code $version"
+            npm install -g --ignore-scripts "@anthropic-ai/claude-code@$version"
+            CLAUDE_BIN="$(npm root -g)/@anthropic-ai/claude-code/cli-wrapper.cjs" node scripts/install-without-key.mjs
+          done
 
       # OMARK-120. installer.json decides what `opum setup` offers, and a merge
       # into dev reaches users at once. No network. Unconditional.

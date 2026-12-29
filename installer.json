@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "minVersions": { "claude": "2.1.288", "codex": "0.138.0" },
   "products": {
     "opum-tasks":   { "text": "Task tracker", "agents": ["claude", "codex"],
                       "notes": { "codex": "Skills only. The board pane is in Claude Code only." } },
