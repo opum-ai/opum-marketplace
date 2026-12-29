@@ -23,7 +23,8 @@ the repository that actually implements and ships the thing it names
 for `opum-lore` and `quest-cli` for `opum-quest` — the frozen earlier names —
 and `opum-output-styles`, `plain-english-styles`, `diagram-skills`,
 `proof-skills`, `housekeeping-skills`, `test-skills` and `yaml-lsp` for the
-entries of the same name), pinned to a tag.
+entries of the same name), pinned to a release tag or, for a plugin in a folder
+of its repository, to a full commit id.
 
 ## Why federated, not vendored
 
@@ -37,7 +38,7 @@ release it describes, because there is no copy.
 A federated entry is added in the same change that creates the plugin it
 names. An index that lists a plugin which does not resolve is broken for
 everyone who adds the marketplace, so an entry is absent from
-`marketplace.json` until its target plugin exists at the pinned tag.
+`marketplace.json` until its target plugin exists at the pinned tag or commit.
 
 ## Two agent runtimes, one source of truth
 
@@ -47,16 +48,18 @@ they are not two names for the same file. Claude Code resolves plugins from
 `.claude-plugin/marketplace.json`; Codex resolves plugins from
 `.agents/plugins/marketplace.json` alone, and only borrows the Claude
 manifest's top-level `name` for a display fallback. It does not read that
-file's `plugins` array at all. Both manifests now give each entry's `source` in
-the same form, `{source: "url", url: "https://github.com/<owner>/<repo>.git",
-ref: "<tag>"}`, and Codex's entries carry a `policy` as well. Codex silently
+file's `plugins` array at all. Both manifests give each entry's `source` as the
+same object, one of the three forms in
+[Federated pin verification](federated-pin-verification.md), and Codex's entries
+carry a `policy` as well. Codex silently
 drops an unrecognized `source.source` value from its `available` list, with no
 error surfaced anywhere (confirmed empirically against codex-cli 0.155.1;
 OPAG-421).
 
 Claude's `{source: "github", repo, ref}` form is refused here: Claude Code
 clones it over SSH, so without an SSH key for GitHub every install fails with
-"Permission denied (publickey)". The `url` form installs over HTTPS. `check ·
+"Permission denied (publickey)". The `url` and `git-subdir` forms with an
+`https` address install over HTTPS. `check ·
 manifests` rejects any other source form and installs every entry with Claude
 Code with no key (`scripts/install-without-key.mjs`, OMARK-117).
 
@@ -69,7 +72,7 @@ the same "derive, don't duplicate, and verify in CI" shape
 [Federated pin verification](federated-pin-verification.md) already uses for
 a pinned tag's content.
 Neither CLI needs a `.codex-plugin/plugin.json` of its own: `codex plugin
-add` clones the pinned ref and reads the target repository's own
+add` clones the pinned tag or commit and reads the target repository's own
 `.claude-plugin/plugin.json` to resolve the installed version, matched
 against the marketplace entry's declared name — confirmed by installing
 `opum-lore` and `opum-quest` end to end from a clean, isolated `CODEX_HOME`.

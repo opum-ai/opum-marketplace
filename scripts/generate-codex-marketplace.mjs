@@ -37,9 +37,10 @@ export function mapEntryForCodex(p) {
   return {
     name: p.name,
     source: {
-      source: 'url',
+      source: p.source.source,
       url: p.source.url,
-      ref: s.ref,
+      ...(s.path ? { path: s.path } : {}),
+      ...(s.sha ? { sha: s.sha } : { ref: s.ref }),
     },
     policy: {
       installation: 'AVAILABLE',
