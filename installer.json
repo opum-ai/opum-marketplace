@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "products": {
+    "opum-tasks":   { "text": "Task tracker", "agents": ["claude", "codex"],
+                      "notes": { "codex": "Skills only. The board pane is in Claude Code only." } },
+    "opum-context": { "text": "Documents", "agents": ["claude", "codex"],
+                      "notes": { "codex": "Skill only. The pane is in Claude Code only." } }
+  },
+  "skills": {
+    "diagram-skills":       { "text": "Draw architectures, processes and plans",
+                              "needs": "Node 20 and Python 3.9", "agents": ["claude"],
+                              "hold": { "ref": "v0.1.0", "reason": "uses the earlier command names" } },
+    "housekeeping-skills":  { "text": "Clean up projects and Git safely",
+                              "needs": "Python 3.9", "agents": ["claude", "codex"],
+                              "notes": { "codex": "Codex asks you to review its two hooks" },
+                              "hold": { "ref": "v0.1.0", "reason": "uses the earlier command names" } },
+    "plain-english-styles": { "text": "Clear answers without jargon", "agents": ["claude", "codex"],
+                              "notes": { "codex": "Codex gets its one skill, not the three styles" },
+                              "hold": { "ref": "v0.2.0", "reason": "uses the earlier command names" } },
+    "opum-output-styles":   { "text": "A style that marks what was checked", "agents": ["claude"] },
+    "proof-skills":         { "text": "Find bugs with TLA+ and Lean",
+                              "needs": "Java 11 and Python 3", "agents": ["claude"] },
+    "test-skills":          { "text": "Plan, check and shrink test suites",
+                              "needs": "Python 3.9", "agents": ["claude"] },
+    "yaml-lsp":             { "text": "Checks YAML files while Claude edits",
+                              "needs": "yaml-language-server", "agents": ["claude"] }
+  }
+}
