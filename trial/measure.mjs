@@ -11,8 +11,9 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const [workArg, claude, codex, listRepo, OLD, NEW] = process.argv.slice(2);
-const work = resolve(workArg);
+const [workArg, claudeArg, codexArg, listArg, OLD, NEW] = process.argv.slice(2);
+// Absolute paths: every command runs inside its scenario's folder.
+const [work, claude, codex, listRepo] = [workArg, claudeArg, codexArg, listArg].map((p) => resolve(p));
 const win = process.platform === 'win32';
 const PIN = '41a813782133fe22494c621b24733cc401768d9c';
 const NAME = 'opum-tasks@opum';
@@ -191,6 +192,11 @@ const scenarios = {
 };
 
 mkdirSync(work, { recursive: true });
+// Positive control: a client that does not start would make every row below mean nothing.
+for (const bin of [claude, codex]) {
+  const js = /\.[cm]?js$/.test(bin);
+  console.log(`${bin}: ${execFileSync(js ? process.execPath : bin, js ? [bin, '--version'] : ['--version'], { encoding: 'utf8' }).trim()}`);
+}
 let failed = 0;
 const guard = (name) => scenarios[name]().catch((e) => { failed++; console.log(`SCENARIO ${name} FAILED: ${e.stack}`); });
 // The two new installs run alone, so their times are not shared with another download.
