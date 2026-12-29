@@ -28,7 +28,9 @@ const good = () => ({
   },
 });
 
-const needs = (version) => `# x\n\nNeeds Claude Code ${version} or newer. To update: \`claude update\`.\n`;
+const needs = (version, codex) =>
+  `# x\n\nNeeds Claude Code ${version} or newer. To update: \`claude update\`.\n` +
+  (codex ? `Needs Codex ${codex} or newer. To update: \`codex update\`.\n` : '');
 
 function run({ data = good(), claude = market(), codex = market(), script = SCRIPT, readme = '# x\n' } = {}) {
   const root = mkdtempSync(join(scratch, 'case-'));
@@ -76,7 +78,7 @@ test('an unknown field outside the entries is allowed, and so is a text of exact
 
 test('minVersions passes when the README names the same number', () => {
   const file = changed((d) => (d.minVersions = { claude: '2.1.288', codex: '0.180.0' }));
-  const { code, out } = run({ ...file, readme: needs('2.1.288') });
+  const { code, out } = run({ ...file, readme: needs('2.1.288', '0.180.0') });
   assert.equal(code, 0, out);
 });
 
@@ -102,6 +104,11 @@ for (const [what, version, readme, line] of [
     refused({ ...changed((d) => version && (d.minVersions = { claude: version })), readme }, line);
   });
 }
+
+test('a README with another Codex number is refused', () => {
+  const file = changed((d) => (d.minVersions = { claude: '2.1.288', codex: '0.138.0' }));
+  refused({ ...file, readme: needs('2.1.288', '0.131.0') }, 'README.md names "0.131.0" as needed, minVersions.codex is "0.138.0"');
+});
 
 test('started through a symlinked folder it still checks', () => {
   const link = join(scratch, 'linked-scripts');

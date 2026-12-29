@@ -27,6 +27,7 @@ const MAX_NOTE = 80; // a remark, and a hold's reason
 // anything but digits and dots.
 const VERSION = /^\d+\.\d+\.\d+$/;
 const MAX_VERSION = 20;
+const isVersion = (v) => typeof v === 'string' && v.length <= MAX_VERSION && VERSION.test(v);
 // Anything that could move the cursor, recolour or reorder a terminal line.
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 
@@ -101,19 +102,22 @@ function minVersionErrors(minVersions) {
   if (!isObject(minVersions)) return ['minVersions is not an object'];
   return Object.entries(minVersions).flatMap(([agent, version]) => {
     if (!Object.hasOwn(AGENT_LISTS, agent)) return [`minVersions has the unknown agent ${quoted(agent)}`];
-    const valid = typeof version === 'string' && version.length <= MAX_VERSION && VERSION.test(version);
-    return valid ? [] : [`minVersions.${agent} is not a version like 1.2.3`];
+    return isVersion(version) ? [] : [`minVersions.${agent} is not a version like 1.2.3`];
   });
 }
 
-// The README names Claude Code's number where the marketplace is added.
+// The README names each agent's number where the marketplace is added.
+const AGENT_NAMES = { claude: 'Claude Code', codex: 'Codex' };
 export function readmeErrors(data, readme) {
-  const version = data?.minVersions?.claude;
-  const named = [...readme.matchAll(/Needs Claude Code (\S+) or newer\./g)].map((match) => match[1]);
-  const wanted = version === undefined ? [] : [version];
-  return JSON.stringify(named) === JSON.stringify(wanted)
-    ? []
-    : [`README.md names ${named.length ? quoted(named.join(', ')) : 'no version'} as needed, minVersions.claude is ${version === undefined ? 'absent' : quoted(String(version))}`];
+  return Object.entries(AGENT_NAMES).flatMap(([agent, name]) => {
+    const version = data?.minVersions?.[agent];
+    if (version !== undefined && !isVersion(version)) return []; // refused above
+    const named = [...readme.matchAll(new RegExp(`Needs ${name} (\\S+) or newer\\.`, 'g'))].map((match) => match[1]);
+    const wanted = version === undefined ? [] : [version];
+    if (JSON.stringify(named) === JSON.stringify(wanted)) return [];
+    const shown = named.length ? quoted(named.join(', ')) : 'no version';
+    return [`README.md names ${shown} as needed, minVersions.${agent} is ${version === undefined ? 'absent' : quoted(version)}`];
+  });
 }
 
 // Returns {errors, read, total}; `read` counts plugins whose entry was examined.
