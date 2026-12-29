@@ -83,9 +83,9 @@ jobs:
             // listed here, so an entry using it is itself the defect. The object
             // form cannot be checked for existence without the network, so check
             // its shape instead - and require a pin, because the fleet decided
-            // (OPAG-37) that a federated skill is cut from the same release tag
-            // as the CLI it describes; an unpinned entry would track the default
-            // branch and drift from it.
+            // (OPAG-37) that a federated skill ships with the CLI release it
+            // describes; an unpinned entry would track the default branch and
+            // drift from it.
             for (const p of market.plugins) {
               const s = p.source;
               if (typeof s === "string") throw new Error(`${p.name} uses a local path source ("${s}") - every entry here must be federated, this repository owns no plugin directly`);
@@ -186,11 +186,11 @@ jobs:
       # check, not a diff against the previous pin: a pinned ref's own
       # plugin.json must declare that same version.
       #
-      # Gated on marketplace.json changing in this PR - the pinned tags don't
-      # change on their own, so a PR that doesn't touch the index can't have
-      # introduced a bad one, and skipping the network read keeps an
-      # unrelated PR (a hooks fix, say) from failing on a transient GitHub
-      # API problem in a repository it never touched.
+      # Gated on the list, the baselines, the source reader or this checker
+      # changing in this PR - a pin's plugin.json doesn't change on its own, so
+      # another PR can't have introduced a bad one, and skipping the network
+      # read keeps an unrelated PR (a hooks fix, say) from failing on a
+      # transient GitHub API problem in a repository it never touched.
       - name: Federated entry pins match their own plugin version
         if: ${{ github.event_name == 'pull_request' }}
         # DEC-240 item 4: the base branch name is attacker-influenced input, so it
@@ -205,9 +205,9 @@ jobs:
             echo "::error::no merge base between $base and HEAD - cannot tell what this PR changed."
             exit 1
           fi
-          changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json)
+          changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json scripts/federated-source.mjs scripts/check-federated-pins.mjs)
           if [ -z "$changed" ]; then
-            echo "marketplace.json and baselines unchanged; skipping the federated pin check (no network read)."
+            echo "list, baselines, reader and checker unchanged; skipping the federated pin check (no network read)."
             exit 0
           fi
           node scripts/check-federated-pins.mjs
@@ -244,9 +244,9 @@ jobs:
               echo "::error::no merge base between $base and HEAD - cannot tell what this PR changed."
               exit 1
             fi
-            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json)
+            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json scripts/federated-source.mjs scripts/check-federated-content.mjs)
             if [ -z "$changed" ]; then
-              echo "index and baselines both unchanged in this PR; the scheduled run covers repoints."
+              echo "list, baselines, reader and checker unchanged in this PR; the scheduled run covers repoints."
               exit 0
             fi
           fi
@@ -257,7 +257,8 @@ jobs:
 
       # OMARK-117. The only check that installs: every entry of THIS checkout, with
       # the real claude, an empty config and no SSH key or token. On a PR it runs
-      # when the list, its script or this workflow changed; on the daily
+      # when the list, the baselines, the source reader, its script or this
+      # workflow changed; on the daily
       # schedule and on pushes to dev/main it always runs. Claude Code is installed
       # like the other tools, without lifecycle scripts, and started through the
       # package's own cli-wrapper.cjs. This step has no token in its environment.
@@ -305,8 +306,8 @@ jobs:
   # already declares them:
   #
   #   - lore comes from the opum-lore federated pin in marketplace.json. This
-  #     repository's whole purpose is to serve a skill cut from the same
-  #     release tag as the CLI it describes, and the pin is held at whatever
+  #     repository's whole purpose is to serve a skill that ships with the CLI
+  #     release it describes, and the opum-lore pin is held at whatever
   #     is npm-published (OMARK-47/48/49). The version installed here comes from
   #     the frozen opum-lore entry, so this job must be changed before that
   #     entry leaves the index. A pin bumped ahead of npm publish fails this job

@@ -40,7 +40,7 @@ Install the other skill plugins the same way.
 
 | Plugin | Lives in | Ships |
 |---|---|---|
-| `opum-tasks` | `opum-ai/opum-tasks` | the `tasks` and `migrate-from-backlog` skills, cut by the same tag as the CLI they describe |
+| `opum-tasks` | `opum-ai/opum-tasks` | the `tasks` and `migrate-from-backlog` skills and the board pane, from the repository's plugin folder at a fixed commit: the same plugin files as the CLI release they describe |
 | `opum-context` | `opum-ai/opum-context` | the `context` skill, cut by the same tag as the CLI it describes |
 | `opum-output-styles` | `opum-ai/opum-output-styles` | original Claude Code output styles, including "Show Your Checks" |
 | `plain-english-styles` | `opum-ai/plain-english-styles` | three output styles (Beginner, Intermediate, Advanced) that report in clear, jargon-free language built on ASD-STE100 Simplified Technical English, pinned to the plugin's own release tag |
@@ -58,8 +58,8 @@ A marketplace's `marketplace.json` can point each plugin at a different
 repository, so this repository is an **index**, not a home for plugin content.
 Every entry here lives with the thing it describes.
 
-That is not tidiness. A skill that documents a CLI has to be cut by the same tag
-as the CLI, or it drifts into describing a version nobody has installed. Keeping
+That is not tidiness. A skill that documents a CLI has to ship with the CLI
+release it describes, or it drifts into describing a version nobody has installed. Keeping
 the `context` skill inside `opum-context` makes that structurally impossible
 rather than merely discouraged.
 
@@ -118,8 +118,8 @@ or eval here. To change what ships:
   not here.
 - **The index itself** — adding a plugin, moving a pin forward, correcting a
   description — is a change to `.claude-plugin/marketplace.json`. `check ·
-  manifests` validates every entry's shape and, on any PR touching the file or
-  the baselines, fetches each pin live to confirm its own `plugin.json` actually
+  manifests` validates every entry's shape and, on a PR touching the file, the baselines,
+  the source reader or the pin checker, fetches each pin live to confirm its own `plugin.json` actually
   declares the version being pinned. It also installs every entry with Claude
   Code without an SSH key, so each source is an `https` URL. A plugin in a
   folder of its repository can be listed as `git-subdir`, pinned to a release

@@ -13,8 +13,8 @@ generated:
 ## Two different things a "pin" needs checked
 
 `check · manifests` (`.github/workflows/ci.yml`) validates every
-`marketplace.json` entry's shape, and on any PR touching the file or the
-baselines, fetches each pin live to confirm its own `plugin.json` actually
+`marketplace.json` entry's shape, and on a PR touching the file, the baselines,
+the source reader or the pin checker, fetches each pin live to confirm its own `plugin.json` actually
 declares the version being pinned. That answers "does the pin say what we claim" — it does
 not answer "is the tag still the content we verified", because a tag name is
 mutable: re-creating one over different content is silent, and every
@@ -50,7 +50,9 @@ entry is out of scope.
 
 A tag can be moved, a commit cannot. But GitHub also serves a commit that exists
 only in a fork, so a commit pin must also be in the history of the repository's
-default branch (GitHub's compare answer `identical` or `behind`). The check runs
+default branch (GitHub's compare answer `identical` or `behind`). A folder that
+holds a symbolic link is refused, because the link's target can lie outside the
+folder and then outside the compared tree. The check runs
 daily, so a rewritten branch that drops the commit turns it red. An answer that
 cannot be read in full, such as a cut-off tree listing, is red as well.
 
