@@ -13,9 +13,9 @@ generated:
 ## Two different things a "pin" needs checked
 
 `check · manifests` (`.github/workflows/ci.yml`) validates every
-`marketplace.json` entry's shape, and on any PR touching the file, fetches
-each pinned tag live to confirm its own `plugin.json` actually declares the
-version being pinned. That answers "does the tag say what we claim" — it does
+`marketplace.json` entry's shape, and on any PR touching the file or the
+baselines, fetches each pin live to confirm its own `plugin.json` actually
+declares the version being pinned. That answers "does the pin say what we claim" — it does
 not answer "is the tag still the content we verified", because a tag name is
 mutable: re-creating one over different content is silent, and every
 consumer of this marketplace follows it without knowing it moved
