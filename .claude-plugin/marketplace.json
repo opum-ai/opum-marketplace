@@ -47,7 +47,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/opum-context.git",
-        "ref": "v1.0.1"
+        "ref": "v1.0.2"
       },
       "category": "documentation",
       "homepage": "https://github.com/opum-ai/opum-context"
@@ -104,7 +104,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/opum-tasks.git",
-        "ref": "v1.0.1"
+        "ref": "v1.0.2"
       },
       "category": "workflow",
       "homepage": "https://github.com/opum-ai/opum-tasks"
