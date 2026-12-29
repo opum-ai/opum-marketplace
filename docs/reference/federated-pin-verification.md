@@ -59,6 +59,10 @@ Skipping step 3 fails the content check on purpose, rather than silently
 passing against the wrong tag — that is the point of the baseline file
 existing at all, and it is deliberate friction, not a bug to route around.
 
+An entry that `installer.json` holds names a version in `hold.ref`: move it with
+the pin and decide then whether `opum setup` offers the new one, or
+`scripts/check-installer-data.mjs` turns `check · manifests` red.
+
 ### What the acceptance criterion asks for as proof (DEC-227)
 
 The checker has no control mode: `checkEntry` rejects any baseline whose ref is

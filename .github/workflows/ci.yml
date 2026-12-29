@@ -283,6 +283,14 @@ jobs:
           npm install -g --ignore-scripts "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
           CLAUDE_BIN="$(npm root -g)/@anthropic-ai/claude-code/cli-wrapper.cjs" node scripts/install-without-key.mjs
 
+      # OMARK-120. installer.json decides what `opum setup` offers, and a merge
+      # into dev reaches users at once. No network. Unconditional.
+      - name: Installer data checker has a passing regression test
+        run: node scripts/test/check-installer-data.test.mjs
+
+      - name: Installer data matches the marketplace lists
+        run: node scripts/check-installer-data.mjs
+
   # OMARK-52, closing this repository's half of the fleet-wide gap OPAG-146.
   # The operating block makes a green `lore check` the definition of done for
   # a docs change, and until this job existed nothing here enforced it - the
