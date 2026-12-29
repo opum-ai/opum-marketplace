@@ -50,7 +50,9 @@ entry is out of scope.
 
 A tag can be moved, a commit cannot. But GitHub also serves a commit that exists
 only in a fork, so a commit pin must also be in the history of the repository's
-default branch (GitHub's compare answer `identical` or `behind`). The check runs
+default branch (GitHub's compare answer `identical` or `behind`). A folder that
+holds a symbolic link is refused, because the link's target can lie outside the
+folder and then outside the compared tree. The check runs
 daily, so a rewritten branch that drops the commit turns it red. An answer that
 cannot be read in full, such as a cut-off tree listing, is red as well.
 

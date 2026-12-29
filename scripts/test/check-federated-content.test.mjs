@@ -48,6 +48,12 @@ const sha = (c) => c.repeat(40);
 const [HEAD, IN, OUT, ROOT, PLUGINS, TOOL, OTHER] = ['1', '2', '3', '4', '5', '6', '7'].map(sha);
 const dirRepo = '/repos/opum-ai/dir-cli';
 const listing = (...tree) => ({ tree, truncated: false });
+const FILES = [
+  { path: 'skills', type: 'tree', mode: '040000' },
+  { path: 'skills/run.sh', type: 'blob', mode: '100755' },
+  { path: 'LICENSE', type: 'blob', mode: '100644' },
+];
+const link = (path) => ({ path, type: 'blob', mode: '120000' });
 const dirRoutes = () => ({
   [dirRepo]: { default_branch: 'dev' },
   [`${dirRepo}/git/ref/heads/dev`]: { object: { sha: HEAD } },
@@ -58,6 +64,7 @@ const dirRoutes = () => ({
   [`${dirRepo}/git/ref/tags/v1.0.0`]: { object: { type: 'commit', sha: OUT } },
   [`${dirRepo}/git/trees/${ROOT}`]: listing({ path: 'plugins', type: 'tree', sha: PLUGINS }, { path: 'README.md', type: 'blob', sha: OTHER }),
   [`${dirRepo}/git/trees/${PLUGINS}`]: listing({ path: 'tool', type: 'tree', sha: TOOL }),
+  [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: listing(...FILES),
 });
 let routes = dirRoutes();
 
@@ -218,6 +225,11 @@ try {
     ['a cut-off tree listing', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { ...dirRoutes()[`${dirRepo}/git/trees/${ROOT}`], truncated: true } } }, /not returned as a complete listing/],
     ['a tree answer that is not a listing', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { truncated: false } } }, /not returned as a complete listing/],
     ['a tree listing that does not say it is complete', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { tree: dirRoutes()[`${dirRepo}/git/trees/${ROOT}`].tree } } }, /not returned as a complete listing/],
+    ['a symbolic link in the folder', { change: { [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: listing(...FILES, link('out')) } }, /holds a symbolic link, "out"/],
+    ['a symbolic link deeper in the folder, under a tag pin', { pin: { ref: 'v1.0.0' }, change: { [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: listing(link('skills/a/out'), ...FILES) } }, /holds a symbolic link, "skills\/a\/out"/],
+    ['a cut-off file listing of the folder', { change: { [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: { tree: FILES, truncated: true } } }, /files of "plugins\/tool" .* not returned as a complete listing/],
+    ['a file listing without modes', { change: { [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: listing({ path: 'out', type: 'blob' }) } }, /not returned as a complete listing/],
+    ['an unanswered file listing', { change: { [`${dirRepo}/git/trees/${TOOL}?recursive=1`]: undefined } }, /HTTP 404/],
     ['a folder that is not there', { path: 'plugins/none' }, /there is no folder "plugins\/none".*"none" is missing/],
     ['a path through a file', { path: 'README.md' }, /is not a folder: "README.md" is a blob/],
     ['a baseline for another commit', { record: { sha: OUT } }, /differ in "sha"/],

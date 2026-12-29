@@ -107,7 +107,21 @@ async function folderTree(apiBase, repo, rootTree, path) {
     }
     tree = found.sha;
   }
-  return { tree };
+  const problem = await linkInside(apiBase, repo, tree, path);
+  return problem ? { error: problem } : { tree };
+}
+
+// null when the folder holds no symbolic link, else the problem. A link's target
+// can lie outside the folder, so the folder's tree would not cover what it reads.
+async function linkInside(apiBase, repo, tree, path) {
+  const res = await get(apiBase, `/repos/${repo}/git/trees/${tree}?recursive=1`);
+  if (res.error) return res.error;
+  const all = res.json?.tree;
+  if (!Array.isArray(all) || res.json.truncated !== false || !all.every((e) => typeof e.mode === 'string')) {
+    return `the files of "${path}" in ${repo} were not returned as a complete listing`;
+  }
+  const link = all.find((e) => e.mode === '120000');
+  return link ? `"${path}" in ${repo} holds a symbolic link, "${link.path}", whose target may lie outside the folder` : null;
 }
 
 // null when the commit is the head of the default branch or an ancestor of it,

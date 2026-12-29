@@ -28,8 +28,8 @@ of its repository, to a full commit id.
 
 ## Why federated, not vendored
 
-A skill that documents a CLI has to be cut by the same tag as the CLI, or it
-drifts into describing a version nobody has installed. Keeping the `context`
+A skill that documents a CLI has to ship with the CLI release it describes, or
+it drifts into describing a version nobody has installed. Keeping the `context`
 skill inside `opum-context` (and `tasks` inside `opum-tasks`) makes that
 structurally impossible rather than merely discouraged — there is no
 opportunity for this repository's copy of a skill to diverge from the CLI

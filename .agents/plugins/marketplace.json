@@ -82,9 +82,10 @@
     {
       "name": "opum-tasks",
       "source": {
-        "source": "url",
+        "source": "git-subdir",
         "url": "https://github.com/opum-ai/opum-tasks.git",
-        "ref": "v1.0.2"
+        "path": "plugin",
+        "sha": "41a813782133fe22494c621b24733cc401768d9c"
       },
       "policy": {
         "installation": "AVAILABLE",
