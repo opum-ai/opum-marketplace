@@ -22,26 +22,48 @@ consumer of this marketplace follows it without knowing it moved
 (OMARK-43/OMARK-44).
 
 `scripts/federated-pin-baselines.json` is the second check. For each pinned
-entry it records `tree`: the root tree SHA of the commit the tag peels to,
-not the tag name. Every entry ships its whole repository at the tag, so that
-one value covers everything the plugin ships, a folder added later included.
-`scripts/check-federated-content.mjs` re-resolves the live tag's root tree
-and compares it against the recorded baseline.
+entry it records `tree`, a git tree SHA, not the tag name. For an entry that
+ships its whole repository it is the root tree of the commit the pin names; for
+a folder entry it is the tree of that folder. Either covers everything the
+plugin ships, a folder added later included.
+`scripts/check-federated-content.mjs` re-resolves the live pin and compares it
+against the recorded baseline.
 
-No entry is out of scope. Both checkers and the Codex generator read `source`
-with `scripts/federated-source.mjs`, which accepts only `{source: "url", url:
-"https://github.com/<owner>/<repo>.git", ref: "v<x.y.z>"}`. Anything else (a
-`github` or `git-subdir` source, a branch or `sha` pin, another host) fails by
-the entry's name. A baseline with no entry of its name fails too (OMARK-117).
+## The three source forms
+
+Both checkers and the Codex generator read `source` with
+`scripts/federated-source.mjs`, which accepts exactly these, where `url` is
+`https://github.com/<owner>/<repo>.git`:
+
+| `source` keys | Baseline keys that must equal the list | `tree` | Version comes from |
+| --- | --- | --- | --- |
+| `"url"`, `url`, `ref` (`v<x.y.z>`) | `ref` | root tree | the tag name |
+| `"git-subdir"`, `url`, `path`, `sha` (full commit id) | `path`, `sha` | folder tree | the baseline's `version` |
+| `"git-subdir"`, `url`, `path`, `ref` (`v<x.y.z>`) | `path`, `ref` | folder tree | the tag name |
+
+`path` is the folder's names joined by `/`, without a leading or trailing `/`,
+`.` or `..`. A folder entry's `plugin.json` is read from that folder. Everything
+else fails by the entry's name: `ref` and `sha` together (the clients ignore the
+`ref`), a missing `path`, an unknown key, a `github` source, a branch pin or
+another host. A baseline with no entry of its name fails too (OMARK-117). No
+entry is out of scope.
+
+A tag can be moved, a commit cannot. But GitHub also serves a commit that exists
+only in a fork, so a commit pin must also be in the history of the repository's
+default branch (GitHub's compare answer `identical` or `behind`). The check runs
+daily, so a rewritten branch that drops the commit turns it red. An answer that
+cannot be read in full, such as a cut-off tree listing, is red as well.
 
 ## The install proof
 
 A pin that reads correctly can still fail to install. `check · manifests` runs
 `scripts/install-without-key.mjs`, which adds this checkout as a marketplace,
 installs every entry with Claude Code using an empty config and no SSH key or
-token, and fails unless each one is listed at the version its tag names. It runs
-on a PR that changes the list, that script or the workflow, on the daily
-schedule and on pushes to `dev`/`main`.
+token, and fails unless each one is listed at the version its tag names. For a
+commit pin the version is the baseline's `version`, and the `gitCommitSha` that
+Claude Code records in `installed_plugins.json` must be the pinned commit. It
+runs on a PR that changes the list, the baselines, the source reader, that
+script or the workflow, on the daily schedule and on pushes to `dev`/`main`.
 
 ## The playbook for bumping a pin
 
@@ -54,6 +76,18 @@ Bumping `marketplace.json`'s pinned tag for an entry and updating
    it, don't assume the version bump alone means the plugin content is right.
 3. Update `scripts/federated-pin-baselines.json` with the newly-resolved
    root tree SHA in the **same commit** as the pin bump.
+
+For a folder entry, step 3 records the folder's tree
+(`git rev-parse <pin>:<path>`) together with `path`.
+
+For a commit pin:
+
+1. Choose a commit that the default branch contains: the commit on that branch,
+   not the head of a squash-merged pull request.
+2. Read the content at `path`, and the version in its
+   `.claude-plugin/plugin.json`.
+3. In one change, set `sha` in the list, record `path`, `sha`, `version` and the
+   folder's `tree` in the baselines, and regenerate the Codex list.
 
 Skipping step 3 fails the content check on purpose, rather than silently
 passing against the wrong tag — that is the point of the baseline file

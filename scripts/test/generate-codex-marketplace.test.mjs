@@ -35,17 +35,25 @@ const bad = (label, detail) => {
     : bad('translation mismatch', JSON.stringify(entry));
 }
 
-// A source Claude allows (git-subdir, per the manifest-shape CI check) but
-// this generator does not yet translate must fail loud, not silently drop
+// OMARK-119: the folder forms are carried over key for key.
+for (const pin of [{ sha: 'a'.repeat(40) }, { ref: 'v1.2.3' }]) {
+  const source = { source: 'git-subdir', url: 'https://github.com/opum-ai/x.git', path: 'plugin', ...pin };
+  const entry = mapEntryForCodex({ name: 'x', source });
+  JSON.stringify(entry.source) === JSON.stringify(source)
+    ? ok(`a git-subdir source pinned by ${Object.keys(pin)[0]} is carried over unchanged`)
+    : bad('folder translation mismatch', JSON.stringify(entry.source));
+}
+
+// A source this generator does not translate must fail loud, not silently drop
 // the plugin from Codex's available list the way an unrecognized source
 // does inside Codex itself - that silent-drop is the exact defect this file
 // exists to route around, so the generator must not reproduce it.
 {
   try {
-    mapEntryForCodex({ name: 'untranslated', source: { source: 'git-subdir', url: 'https://example.com/x.git', path: '.' } });
+    mapEntryForCodex({ name: 'untranslated', source: { source: 'npm', package: 'x' } });
     bad('an unsupported source kind should have thrown, not returned an entry');
   } catch (e) {
-    /^untranslated: source kind "git-subdir" is not "url"/.test(e.message)
+    /^untranslated: source kind "npm" is not "url" or "git-subdir"/.test(e.message)
       ? ok('an unsupported source kind throws instead of silently dropping the plugin')
       : bad('threw, but not the expected message', e.message);
   }

@@ -42,6 +42,25 @@ const repos = {
   'opum-ai/grown-cli': chain(5, { ...VERIFIED, agents: 'agents-1' }),
 };
 
+// OMARK-119: folder pins. One repository whose default branch contains IN; OUT is
+// a commit that the branch does not contain.
+const sha = (c) => c.repeat(40);
+const [HEAD, IN, OUT, ROOT, PLUGINS, TOOL, OTHER] = ['1', '2', '3', '4', '5', '6', '7'].map(sha);
+const dirRepo = '/repos/opum-ai/dir-cli';
+const listing = (...tree) => ({ tree, truncated: false });
+const dirRoutes = () => ({
+  [dirRepo]: { default_branch: 'dev' },
+  [`${dirRepo}/git/ref/heads/dev`]: { object: { sha: HEAD } },
+  [`${dirRepo}/compare/${HEAD}...${IN}?per_page=1`]: { status: 'behind', merge_base_commit: { sha: IN } },
+  [`${dirRepo}/compare/${HEAD}...${OUT}?per_page=1`]: { status: 'diverged', merge_base_commit: { sha: IN } },
+  [`${dirRepo}/git/commits/${IN}`]: { sha: IN, tree: { sha: ROOT } },
+  [`${dirRepo}/git/commits/${OUT}`]: { sha: OUT, tree: { sha: ROOT } },
+  [`${dirRepo}/git/ref/tags/v1.0.0`]: { object: { type: 'commit', sha: OUT } },
+  [`${dirRepo}/git/trees/${ROOT}`]: listing({ path: 'plugins', type: 'tree', sha: PLUGINS }, { path: 'README.md', type: 'blob', sha: OTHER }),
+  [`${dirRepo}/git/trees/${PLUGINS}`]: listing({ path: 'tool', type: 'tree', sha: TOOL }),
+});
+let routes = dirRoutes();
+
 const server = createServer((req, res) => {
   const send = (body) => {
     res.writeHead(200, { 'content-type': 'application/json' });
@@ -58,6 +77,7 @@ const server = createServer((req, res) => {
       return send({ tree: { sha: c.tree } });
     }
   }
+  if (req.url in routes) return send(routes[req.url]);
   res.writeHead(404);
   res.end();
 });
@@ -166,6 +186,55 @@ try {
   problems.length === 1 && /nothing was resolved/.test(problems[0])
     ? ok('an empty list fails')
     : bad(`empty list: ${JSON.stringify(problems)}`);
+
+  const dirUrl = 'https://github.com/opum-ai/dir-cli.git';
+  const folder = async ({ pin = { sha: IN }, path = 'plugins/tool', record = {}, change = {} } = {}) => {
+    routes = { ...dirRoutes(), ...change };
+    for (const [k, v] of Object.entries(change)) if (v === undefined) delete routes[k];
+    const source = { source: 'git-subdir', url: dirUrl, path, ...pin };
+    const baseline = { ...pin, path, version: '1.0.0', tree: TOOL, ...record };
+    return problemsOf({ plugins: [{ name: 'tool', source }] }, { tool: baseline }, api);
+  };
+  const compare = `${dirRepo}/compare/${HEAD}...${IN}?per_page=1`;
+  for (const [label, options, needle] of [
+    ['a commit pin in the history, with the verified folder tree, passes', {}, null],
+    ['a commit pin that is the branch head passes', { change: { [compare]: { status: 'identical', merge_base_commit: { sha: IN } } } }, null],
+    // The tag points at a commit outside the history: a tag is its own proof, as for url + ref.
+    ['a tag pin on a folder passes on the folder tree', { pin: { ref: 'v1.0.0' } }, null],
+    ['another folder tree is caught, naming both', { record: { tree: OTHER } }, new RegExp(`has the tree ${TOOL} for the folder "plugins/tool", but the verified baseline is ${OTHER}`)],
+    ['the root tree is not accepted for a folder', { record: { tree: ROOT } }, /for the folder/],
+    ['another tree under a tag pin is caught', { pin: { ref: 'v1.0.0' }, record: { tree: OTHER } }, /for the folder/],
+    ['a commit outside the history', { pin: { sha: OUT } }, /is not in the history of .* default branch dev \(compare answered "diverged"\)/],
+    ['a commit ahead of the branch', { change: { [compare]: { status: 'ahead', merge_base_commit: { sha: HEAD } } } }, /compare answered "ahead"/],
+    ['a compare answer without the merge base', { change: { [compare]: { status: 'behind' } } }, /is not in the history/],
+    ['a compare answer without a status', { change: { [compare]: {} } }, /compare answered "undefined"/],
+    ['a diverged answer that names the commit as merge base', { change: { [compare]: { status: 'diverged', merge_base_commit: { sha: IN } } } }, /compare answered "diverged"/],
+    ['a behind answer with another merge base', { change: { [compare]: { status: 'behind', merge_base_commit: { sha: HEAD } } } }, /is not in the history/],
+    ['an unanswered compare', { change: { [compare]: undefined } }, /HTTP 404/],
+    ['no default branch in the answer', { change: { [dirRepo]: {} } }, /did not name its default branch/],
+    ['no branch head in the answer', { change: { [`${dirRepo}/git/ref/heads/dev`]: {} } }, /did not give the head/],
+    ['another commit than the one asked for', { change: { [`${dirRepo}/git/commits/${IN}`]: { sha: OUT, tree: { sha: ROOT } } } }, /it answered with/],
+    ['a commit that does not exist', { pin: { sha: sha('9') } }, /HTTP 404/],
+    ['a cut-off tree listing', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { ...dirRoutes()[`${dirRepo}/git/trees/${ROOT}`], truncated: true } } }, /not returned as a complete listing/],
+    ['a tree answer that is not a listing', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { truncated: false } } }, /not returned as a complete listing/],
+    ['a tree listing that does not say it is complete', { change: { [`${dirRepo}/git/trees/${ROOT}`]: { tree: dirRoutes()[`${dirRepo}/git/trees/${ROOT}`].tree } } }, /not returned as a complete listing/],
+    ['a folder that is not there', { path: 'plugins/none' }, /there is no folder "plugins\/none".*"none" is missing/],
+    ['a path through a file', { path: 'README.md' }, /is not a folder: "README.md" is a blob/],
+    ['a baseline for another commit', { record: { sha: OUT } }, /differ in "sha"/],
+    ['a baseline for another folder', { record: { path: 'plugins' } }, /differ in "path"/],
+    ['a baseline that also names a tag', { record: { ref: 'v1.0.0' } }, /differ in "ref"/],
+    ['a commit-pin baseline without version', { record: { version: undefined } }, /no valid "version"/],
+    ['a tag-pin baseline that also names a commit', { pin: { ref: 'v1.0.0' }, record: { sha: IN } }, /differ in "sha"/],
+  ]) {
+    problems = await folder(options);
+    (needle ? problems.length === 1 && problems[0].startsWith('tool: ') && needle.test(problems[0]) : problems.length === 0)
+      ? ok(label)
+      : bad(`${label}: ${JSON.stringify(problems)}`);
+  }
+  problems = await run('steady', 'opum-ai/steady-cli', { steady: { ...baselineFor('steady').steady, path: 'plugins' } });
+  problems.length === 1 && /differ in "path"/.test(problems[0])
+    ? ok('a folder baseline for an entry that ships the whole repository fails')
+    : bad(`url pin with folder baseline: ${JSON.stringify(problems)}`);
 
   problems = await run('gone', 'opum-ai/deleted-cli');
   problems.length === 1 && /HTTP 404/.test(problems[0])
