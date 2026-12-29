@@ -227,9 +227,9 @@ jobs:
       #
       # NOT gated on marketplace.json changing, unlike the version check: the
       # whole failure mode is a tag moving while this repository stands still.
-      # On a PR it runs when the index or the baselines changed; on the daily
-      # schedule and on pushes to dev/main it always runs, which is what
-      # actually catches a repoint.
+      # On a PR it runs when the list, the baselines, the source reader or this
+      # checker changed; on the daily schedule and on pushes to dev/main it
+      # always runs, which is what actually catches a repoint.
       - name: Federated entries still resolve to everything verified as shipped
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
