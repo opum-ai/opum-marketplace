@@ -1,0 +1,33 @@
+name: windows trial (measurement only, never merges)
+
+on:
+  push:
+    branches: [trial/OMARK-tasks-windows]
+
+permissions:
+  contents: read
+
+env:
+  npm_config_ignore_scripts: "true"
+
+jobs:
+  measure:
+    name: opum-tasks install and update
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: measure
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          npm install --prefix tools --no-audit --no-fund @anthropic-ai/claude-code@2.1.358 @openai/codex@0.180.0
+          git --version
+          git clone -q --bare https://github.com/opum-ai/opum-marketplace.git list.git
+          node "$GITHUB_WORKSPACE/trial/measure.mjs" work tools/node_modules/@anthropic-ai/claude-code/cli-wrapper.cjs tools/node_modules/@openai/codex/bin/codex.js list.git 03f0084a 977ece08a20026fd1a28d63e10dfcfda3fbc4999
