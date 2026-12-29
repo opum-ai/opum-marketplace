@@ -61,11 +61,11 @@ test('a good file passes and says how much was read', () => {
   assert.deepEqual(run(), { code: 0, out: 'installer data: read the entry of 3 of 3 plugin(s), no error\n' });
 });
 
-test('unknown fields are allowed, and so is a text of exactly the limit', () => {
+test('an unknown field outside the entries is allowed, and so is a text of exactly the limit', () => {
   const { code, out } = run(
     changed((d) => {
       d.later = true;
-      Object.assign(d.skills['held-skills'], { later: 1, text: 'x'.repeat(60), needs: 'x'.repeat(60) });
+      Object.assign(d.skills['held-skills'], { text: 'x'.repeat(60), needs: 'x'.repeat(60) });
       d.products['opum-tasks'].notes.codex = 'x'.repeat(80);
     }),
   );
@@ -153,6 +153,8 @@ test('an entry that is not an object is refused', () => {
 
 const AT = 'skills.held-skills: ';
 const CASES = [
+  ['a misspelled hold', (e) => ((e.holds = e.hold), delete e.hold), 'has the unknown field "holds"'],
+  ['an unknown field in a hold', (e) => (e.hold.until = 'x'), 'hold has the unknown field "until"'],
   ['a missing text', (e) => delete e.text, 'text is not a non-empty string'],
   ['a blank text', (e) => (e.text = '  '), 'text is not a non-empty string'],
   ['a long text', (e) => (e.text = 'x'.repeat(61)), 'text is longer than 60 characters'],
@@ -191,6 +193,10 @@ test('an agent whose list lacks the plugin is refused', () => {
     { codex: market(NAMES.filter((n) => n !== 'opum-tasks')) },
     'products.opum-tasks: agents has codex, whose list does not have this plugin',
   );
+});
+
+test('an unknown field in a product entry is refused', () => {
+  refused(changed((d) => (d.products['opum-context'].note = {})), 'products.opum-context: has the unknown field "note"');
 });
 
 test('a product entry is checked like a skill entry', () => {

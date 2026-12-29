@@ -16,6 +16,10 @@ const AGENT_LISTS = {
 };
 const PRODUCTS = ['opum-tasks', 'opum-context']; // the Core modules
 const RETIRED = ['opum-lore', 'opum-quest']; // earlier names, never offered
+// `opum setup` ignores a field it does not know. Here it is refused, so that a
+// misspelled `hold` cannot offer a held skill: a new field is added here first.
+const ENTRY_FIELDS = ['text', 'needs', 'agents', 'notes', 'hold'];
+const HOLD_FIELDS = ['ref', 'reason'];
 const MAX_TEXT = 60; // text, needs
 const MAX_NOTE = 80; // a remark, and a hold's reason
 // Anything that could move the cursor, recolour or reorder a terminal line.
@@ -39,6 +43,12 @@ function entryErrors(entry, listed) {
     if (error) errors.push(`${field} ${error}`);
   };
 
+  const fields = (object, known, prefix) => {
+    for (const field of Object.keys(object))
+      if (!known.includes(field)) errors.push(`${prefix}has the unknown field ${JSON.stringify(field)}`);
+  };
+
+  fields(entry, ENTRY_FIELDS, '');
   text('text', entry.text, MAX_TEXT);
   if ('needs' in entry) text('needs', entry.needs, MAX_TEXT);
 
@@ -62,6 +72,7 @@ function entryErrors(entry, listed) {
   if ('hold' in entry) {
     if (!isObject(entry.hold)) errors.push('hold is not an object');
     else {
+      fields(entry.hold, HOLD_FIELDS, 'hold ');
       text('hold.reason', entry.hold.reason, MAX_NOTE);
       const pinned = listed.claude ? readSource(listed.claude.source).ref : undefined;
       if (typeof entry.hold.ref !== 'string' || entry.hold.ref !== pinned)
