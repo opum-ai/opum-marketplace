@@ -20,6 +20,7 @@ const RETIRED = ['opum-lore', 'opum-quest']; // earlier names, never offered
 // misspelled `hold` cannot offer a held skill: a new field is added here first.
 const ENTRY_FIELDS = ['text', 'needs', 'agents', 'notes', 'hold'];
 const HOLD_FIELDS = ['ref', 'reason'];
+const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_TEXT = 60; // text, needs
 const MAX_NOTE = 80; // a remark, and a hold's reason
 // Anything that could move the cursor, recolour or reorder a terminal line.
@@ -35,7 +36,10 @@ function textError(value, max) {
   return null;
 }
 
-function entryErrors(entry, listed) {
+// A name fit to print: nothing outside printable ASCII reaches the log raw.
+const quoted = (name) => JSON.stringify(name).replace(/[^ -~]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
+function entryErrors(entry, listed, section) {
   if (!isObject(entry)) return ['the entry is not an object'];
   const errors = [];
   const text = (field, value, max) => {
@@ -70,12 +74,15 @@ function entryErrors(entry, listed) {
   }
 
   if ('hold' in entry) {
-    if (!isObject(entry.hold)) errors.push('hold is not an object');
+    if (section === 'products') errors.push('a product cannot have a hold');
+    else if (!isObject(entry.hold)) errors.push('hold is not an object');
     else {
       fields(entry.hold, HOLD_FIELDS, 'hold ');
       text('hold.reason', entry.hold.reason, MAX_NOTE);
-      const pinned = listed.claude ? readSource(listed.claude.source).ref : undefined;
-      if (typeof entry.hold.ref !== 'string' || entry.hold.ref !== pinned)
+      // A release tag, or the commit id of a plugin pinned by commit.
+      const source = listed.claude ? readSource(listed.claude.source) : {};
+      const pinned = source.ref ?? source.sha;
+      if (!pinned || entry.hold.ref !== pinned)
         errors.push(
           `hold is for ${JSON.stringify(entry.hold.ref)}, the list has ${JSON.stringify(pinned)}: decide in this change whether the new version is offered`,
         );
@@ -111,7 +118,8 @@ export function checkInstallerData(data, lists) {
       sections[section] = {};
     }
     for (const name of Object.keys(sections[section])) {
-      if (RETIRED.includes(name)) errors.push(`${section}.${name}: an earlier name must have no entry`);
+      if (!PLUGIN_NAME.test(name)) errors.push(`${section}: ${quoted(name)} is not a plugin name`);
+      else if (RETIRED.includes(name)) errors.push(`${section}.${name}: an earlier name must have no entry`);
       else if (!plugins.has(name)) errors.push(`${section}.${name}: no list has a plugin of this name`);
       else if (PRODUCTS.includes(name) !== (section === 'products'))
         errors.push(`${section}.${name}: belongs under ${PRODUCTS.includes(name) ? 'products' : 'skills'}`);
@@ -126,7 +134,7 @@ export function checkInstallerData(data, lists) {
       continue;
     }
     read += 1;
-    errors.push(...entryErrors(sections[section][name], plugins.get(name)).map((e) => `${section}.${name}: ${e}`));
+    errors.push(...entryErrors(sections[section][name], plugins.get(name), section).map((e) => `${section}.${name}: ${e}`));
   }
   return { errors, read, total: wanted.length };
 }

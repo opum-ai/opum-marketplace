@@ -163,6 +163,7 @@ const CASES = [
   ['an escape sequence', (e) => (e.text = 'a\u001b[2J'), 'text has a control character'],
   ['a C1 control', (e) => (e.needs = 'a\u009b'), 'needs has a control character'],
   ['a direction override', (e) => (e.text = 'a\u202e'), 'text has a control character'],
+  ['a lone surrogate', (e) => (e.text = 'a\ud800'), 'text has a control character'],
   ['a line separator', (e) => (e.text = 'a\u2028b'), 'text has a control character'],
   ['no agents', (e) => delete e.agents, 'agents is not a non-empty array'],
   ['empty agents', (e) => (e.agents = []), 'agents is not a non-empty array'],
@@ -176,10 +177,59 @@ const CASES = [
   ['a hold without a reason', (e) => delete e.hold.reason, 'hold.reason is not a non-empty string'],
   ['a long reason', (e) => (e.hold.reason = 'x'.repeat(81)), 'hold.reason is longer than 80 characters'],
   ['a hold for another version', (e) => (e.hold.ref = 'v1.2.2'), 'hold is for "v1.2.2", the list has "v1.2.3"'],
+  ['a hold version that is not text', (e) => (e.hold.ref = ['v1.2.3']), 'hold is for ["v1.2.3"], the list has "v1.2.3"'],
   ['a hold without a version', (e) => delete e.hold.ref, 'hold is for undefined, the list has "v1.2.3"'],
 ];
 for (const [what, change, line] of CASES) {
   test(`${what} is refused`, () => refused(skill(change), AT + line));
+}
+
+test('a hold without a version is refused when the Claude list gives none', () => {
+  const data = good();
+  data.skills['held-skills'].agents = ['codex'];
+  delete data.skills['held-skills'].hold.ref;
+  refused({ data, claude: market(NAMES.slice(0, -1)) }, `${AT}hold is for undefined, the list has undefined`);
+});
+
+const SHA = 'a'.repeat(40);
+const commitPinned = () => {
+  const list = market();
+  list.plugins.at(-1).source = { source: 'git-subdir', url: 'https://github.com/opum-ai/held-skills.git', path: 'plugin', sha: SHA };
+  return list;
+};
+
+test('a hold on a plugin pinned by commit names that commit', () => {
+  const list = commitPinned();
+  const { code, out } = run({ ...skill((e) => (e.hold.ref = SHA)), claude: list, codex: list });
+  assert.equal(code, 0, out);
+});
+
+test('a hold for another commit is refused', () => {
+  const list = commitPinned();
+  const other = 'b'.repeat(40);
+  refused(
+    { ...skill((e) => (e.hold.ref = other)), claude: list, codex: list },
+    `${AT}hold is for "${other}", the list has "${SHA}"`,
+  );
+});
+
+test('a hold on a product is refused', () => {
+  refused(
+    changed((d) => (d.products['opum-context'].hold = { ref: 'v1.2.3', reason: 'x' })),
+    'products.opum-context: a product cannot have a hold',
+  );
+});
+
+for (const [what, name, shown] of [
+  ['an option', '--force', '"--force"'],
+  ['a path', '../x', '"../x"'],
+  ['a command', 'a;id', '"a;id"'],
+  ['an escape sequence', 'a\u001b[2J', '"a\\u001b[2J"'],
+  ['a C1 control', 'a\u009b', '"a\\u009b"'],
+]) {
+  test(`${what} as a plugin name is refused`, () => {
+    refused(changed((d) => (d.skills[name] = d.skills['held-skills'])), `skills: ${shown} is not a plugin name`);
+  });
 }
 
 test('a moved pin turns a kept hold red', () => {
