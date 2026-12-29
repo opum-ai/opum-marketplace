@@ -118,8 +118,8 @@ or eval here. To change what ships:
   not here.
 - **The index itself** — adding a plugin, moving a pin forward, correcting a
   description — is a change to `.claude-plugin/marketplace.json`. `check ·
-  manifests` validates every entry's shape and, on any PR touching the file or
-  the baselines, fetches each pin live to confirm its own `plugin.json` actually
+  manifests` validates every entry's shape and, on a PR touching the file, the baselines,
+  the source reader or the pin checker, fetches each pin live to confirm its own `plugin.json` actually
   declares the version being pinned. It also installs every entry with Claude
   Code without an SSH key, so each source is an `https` URL. A plugin in a
   folder of its repository can be listed as `git-subdir`, pinned to a release
