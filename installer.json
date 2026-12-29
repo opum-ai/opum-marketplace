@@ -16,7 +16,7 @@
                               "hold": { "ref": "v0.1.0", "reason": "uses the earlier command names" } },
     "plain-english-styles": { "text": "Clear answers without jargon", "agents": ["claude", "codex"],
                               "notes": { "codex": "Codex gets its one skill, not the three styles" },
-                              "hold": { "ref": "v0.1.9", "reason": "uses the earlier command names" } },
+                              "hold": { "ref": "v0.2.0", "reason": "uses the earlier command names" } },
     "opum-output-styles":   { "text": "A style that marks what was checked", "agents": ["claude"] },
     "proof-skills":         { "text": "Find bugs with TLA+ and Lean",
                               "needs": "Java 11 and Python 3", "agents": ["claude"] },
