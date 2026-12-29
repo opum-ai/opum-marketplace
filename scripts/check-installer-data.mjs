@@ -130,7 +130,7 @@ export function checkInstallerData(data, lists) {
   for (const name of wanted) {
     const section = PRODUCTS.includes(name) ? 'products' : 'skills';
     if (!Object.hasOwn(sections[section], name)) {
-      errors.push(`${name}: has no entry under ${section}`);
+      errors.push(`${quoted(name)}: has no entry under ${section}`);
       continue;
     }
     read += 1;
