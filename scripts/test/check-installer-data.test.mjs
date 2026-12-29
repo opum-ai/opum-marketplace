@@ -113,17 +113,26 @@ test('a newer schema version is refused', () => {
   refused(changed((d) => (d.schemaVersion = 2)), 'schemaVersion is 2, not 1');
 });
 
+test('a schema version given as text is refused', () => {
+  refused(changed((d) => (d.schemaVersion = '1')), 'schemaVersion is "1", not 1');
+});
+
 test('a section that is not an object is refused', () => {
   refused(changed((d) => (d.skills = [])), 'skills is not an object', 2);
 });
 
 test('a plugin without an entry is refused', () => {
   const lists = market([...NAMES, 'constructor']);
-  refused({ claude: lists, codex: lists }, 'constructor: has no entry under skills');
+  refused({ claude: lists, codex: lists }, '"constructor": has no entry under skills');
+});
+
+test('an unexpected name from a list is printed escaped', () => {
+  const lists = market([...NAMES, 'a\u001b[2J']);
+  refused({ claude: lists, codex: lists }, '"a\\u001b[2J": has no entry under skills');
 });
 
 test('a plugin that only the Codex list has needs an entry too', () => {
-  refused({ codex: market([...NAMES, 'codex-only']) }, 'codex-only: has no entry under skills');
+  refused({ codex: market([...NAMES, 'codex-only']) }, '"codex-only": has no entry under skills');
 });
 
 test('an entry without a plugin is refused', () => {

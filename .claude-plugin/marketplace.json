@@ -17,14 +17,14 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/diagram-skills.git",
-        "ref": "v0.1.0"
+        "ref": "v0.2.0"
       },
       "category": "documentation",
       "homepage": "https://github.com/opum-ai/diagram-skills"
     },
     {
       "name": "housekeeping-skills",
-      "description": "Project housekeeping for agentic engineering at five levels, Minimal to Immaculate, within a session, repo, or machine scope: quest and lore sync, safe git landing and pruning with containment proofs, workspace, runtime and Claude Code harness cleanup, and a verified disposition for every in-scope item, through a fingerprinted plan/apply engine with safety classes and undo.",
+      "description": "Project housekeeping for agentic engineering at five levels, Minimal to Immaculate (default Standard), within a session, repo, or machine scope: Opum Tasks and Opum Context sync, safe git landing and pruning with containment proofs, workspace, runtime and Claude Code harness cleanup, and a verified disposition for every in-scope item at Immaculate, all through a fingerprinted plan/apply engine with safety classes, a journal and undo.",
       "author": {
         "name": "Opum AI",
         "url": "https://github.com/opum-ai"
@@ -32,7 +32,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/housekeeping-skills.git",
-        "ref": "v0.1.0"
+        "ref": "v0.1.1"
       },
       "category": "workflow",
       "homepage": "https://github.com/opum-ai/housekeeping-skills"
@@ -120,7 +120,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/plain-english-styles.git",
-        "ref": "v0.2.0"
+        "ref": "v0.2.1"
       },
       "category": "productivity",
       "homepage": "https://github.com/opum-ai/plain-english-styles"
@@ -135,7 +135,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/proof-skills.git",
-        "ref": "v0.1.1"
+        "ref": "v0.1.2"
       },
       "category": "verification",
       "homepage": "https://github.com/opum-ai/proof-skills"
@@ -150,7 +150,7 @@
       "source": {
         "source": "url",
         "url": "https://github.com/opum-ai/test-skills.git",
-        "ref": "v0.1.1"
+        "ref": "v0.1.2"
       },
       "category": "verification",
       "homepage": "https://github.com/opum-ai/test-skills"
