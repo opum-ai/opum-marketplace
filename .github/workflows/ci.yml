@@ -90,8 +90,9 @@ jobs:
               const s = p.source;
               if (typeof s === "string") throw new Error(`${p.name} uses a local path source ("${s}") - every entry here must be federated, this repository owns no plugin directly`);
               if (!s || typeof s !== "object") throw new Error(`${p.name} source is not an object`);
-              // OMARK-117: the only accepted form is {source: "url", url:
-              // "https://github.com/<owner>/<repo>.git", ref: "v<x.y.z>"}.
+              // OMARK-117, OMARK-119: the accepted forms are url + ref "v<x.y.z>",
+              // and git-subdir + path with either a full commit "sha" or such a
+              // "ref"; the url is always https://github.com/<owner>/<repo>.git.
               // "github" is refused because Claude Code clones it over SSH: without
               // an SSH key for GitHub every install fails with "Permission denied
               // (publickey)". The checkers and the generator read a source with the
@@ -204,9 +205,9 @@ jobs:
             echo "::error::no merge base between $base and HEAD - cannot tell what this PR changed."
             exit 1
           fi
-          changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json)
+          changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json)
           if [ -z "$changed" ]; then
-            echo "marketplace.json unchanged; skipping the federated pin check (no network read)."
+            echo "marketplace.json and baselines unchanged; skipping the federated pin check (no network read)."
             exit 0
           fi
           node scripts/check-federated-pins.mjs
@@ -274,9 +275,9 @@ jobs:
               echo "::error::no merge base between $base and HEAD - cannot tell what this PR changed."
               exit 1
             fi
-            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/install-without-key.mjs .github/workflows/ci.yml)
+            changed=$(git diff --name-only "$merge_base" HEAD -- .claude-plugin/marketplace.json scripts/federated-pin-baselines.json scripts/federated-source.mjs scripts/install-without-key.mjs .github/workflows/ci.yml)
             if [ -z "$changed" ]; then
-              echo "list and install scripts unchanged in this PR; the scheduled run covers the rest."
+              echo "list, baselines and install scripts unchanged in this PR; the scheduled run covers the rest."
               exit 0
             fi
           fi

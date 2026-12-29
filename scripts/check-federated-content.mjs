@@ -13,22 +13,27 @@
 // So this check resolves the chain the way you would by hand -
 //   refs/tags/<ref> -> tag object -> commit -> root tree
 // - and compares the root tree SHA against `tree` in
-// scripts/federated-pin-baselines.json. Every entry ships its whole repository
-// at the tag, so the root tree is everything a plugin ships, a folder added
-// later included. A git tree SHA is a hash of the content beneath it, so an
+// scripts/federated-pin-baselines.json. An entry that ships its whole repository
+// is compared by the root tree; an entry that ships one folder ("git-subdir") is
+// compared by that folder's tree. Either is everything the plugin ships, a folder
+// added later included. A git tree SHA is a hash of the content beneath it, so an
 // equal SHA is proof of byte-identity, not evidence of it.
 //
 // The no-edit property for legitimate re-tags is kept on purpose: re-creating a
 // tag over IDENTICAL content resolves to the same root tree and passes
 // untouched. Only a repoint that actually changes the content fails.
+//
+// A commit pin cannot move, but GitHub also serves a commit that exists only in a
+// fork, which a tag cannot point at without write access to the repository. So a
+// commit pin must also be in the history of the repository's default branch.
 
-import { readSource } from './federated-source.mjs';
+import { commitPinVersion, readSource } from './federated-source.mjs';
 
 const DEFAULT_API_BASE = 'https://api.github.com';
 
 function headers() {
   const h = { 'User-Agent': 'opum-marketplace-ci', Accept: 'application/vnd.github+json' };
-  // Unauthenticated is 60 requests/hour and this spends up to 3 per entry. CI has
+  // Unauthenticated is 60 requests/hour and this spends 3 per entry, more for a folder. CI has
   // GITHUB_TOKEN; locally, `GITHUB_TOKEN=$(gh auth token)` avoids the cliff.
   const token = process.env.GITHUB_TOKEN;
   if (token) h.Authorization = `Bearer ${token}`;
@@ -55,7 +60,7 @@ async function get(apiBase, path) {
 }
 
 // tag ref -> tag object (if annotated) -> commit -> root tree.
-// Returns {tree, commit}, or {error}.
+// Returns {tree, commit, answered}, or {error}.
 export async function resolveTree(apiBase, repo, ref) {
   const tagName = ref.replace(/^refs\/tags\//, '');
   const refRes = await get(apiBase, `/repos/${repo}/git/ref/tags/${encodeURIComponent(tagName)}`);
@@ -71,12 +76,75 @@ export async function resolveTree(apiBase, repo, ref) {
   }
   if (!commitSha) return { error: `${ref} in ${repo} did not peel to a commit` };
 
+  return commitTree(apiBase, repo, commitSha);
+}
+
+// commit -> root tree. {tree, commit, answered} or {error}; `answered` is the
+// commit id GitHub says it returned.
+async function commitTree(apiBase, repo, commitSha) {
   const commitRes = await get(apiBase, `/repos/${repo}/git/commits/${commitSha}`);
   if (commitRes.error) return { error: commitRes.error };
   const rootTree = commitRes.json.tree?.sha;
   if (!rootTree) return { error: `commit ${commitSha} in ${repo} has no tree` };
 
-  return { tree: rootTree, commit: commitSha };
+  return { tree: rootTree, commit: commitSha, answered: commitRes.json.sha };
+}
+
+// root tree -> the tree of the folder at `path`, one name at a time. Only a
+// complete listing with a folder of that name is read; anything else is an error.
+async function folderTree(apiBase, repo, rootTree, path) {
+  let tree = rootTree;
+  for (const name of path.split('/')) {
+    const res = await get(apiBase, `/repos/${repo}/git/trees/${tree}`);
+    if (res.error) return { error: res.error };
+    if (!Array.isArray(res.json?.tree) || res.json.truncated !== false) {
+      return { error: `tree ${tree} in ${repo} was not returned as a complete listing` };
+    }
+    const found = res.json.tree.find((e) => e.path === name);
+    if (!found) return { error: `there is no folder "${path}" in ${repo}: "${name}" is missing` };
+    if (found.type !== 'tree' || typeof found.sha !== 'string') {
+      return { error: `"${path}" in ${repo} is not a folder: "${name}" is a ${found.type}` };
+    }
+    tree = found.sha;
+  }
+  return { tree };
+}
+
+// null when the commit is the head of the default branch or an ancestor of it,
+// else the problem. The branch head is read first, so that a tag with the
+// branch's name cannot stand in for it in the compare.
+async function outsideHistory(apiBase, repo, sha) {
+  const meta = await get(apiBase, `/repos/${repo}`);
+  if (meta.error) return meta.error;
+  const branch = meta.json?.default_branch;
+  if (typeof branch !== 'string' || !branch) return `${repo} did not name its default branch`;
+  const ref = await get(apiBase, `/repos/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`);
+  if (ref.error) return ref.error;
+  const head = ref.json?.object?.sha;
+  if (typeof head !== 'string' || !head) return `${repo} did not give the head of ${branch}`;
+  const cmp = await get(apiBase, `/repos/${repo}/compare/${head}...${sha}?per_page=1`);
+  if (cmp.error) return cmp.error;
+  const { status, merge_base_commit: base } = cmp.json ?? {};
+  if ((status !== 'identical' && status !== 'behind') || base?.sha !== sha) {
+    return `commit ${sha} is not in the history of ${repo}'s default branch ${branch} (compare answered "${status}"). Pin a commit that the branch contains.`;
+  }
+  return null;
+}
+
+// What the entry's source ships: the tree to compare, or {error}.
+async function shippedTree(apiBase, s) {
+  let got;
+  if (s.sha) {
+    got = await commitTree(apiBase, s.repo, s.sha);
+    if (got.error) return got;
+    if (got.answered !== s.sha) return { error: `asked ${s.repo} for commit ${s.sha} and it answered with ${got.answered}` };
+    const outside = await outsideHistory(apiBase, s.repo, s.sha);
+    if (outside) return { error: outside };
+  } else {
+    got = await resolveTree(apiBase, s.repo, s.ref);
+    if (got.error) return got;
+  }
+  return s.path ? folderTree(apiBase, s.repo, got.tree, s.path) : got;
 }
 
 // null = the entry is good; a string = the problem.
@@ -86,25 +154,40 @@ export async function checkEntry(p, baselines, apiBase = DEFAULT_API_BASE) {
   const s = readSource(p.source);
   if (s.error) return `${p.name}: ${s.error}`;
 
+  const at = s.ref ?? s.sha;
+  const kind = s.path ? `tree of the folder "${s.path}"` : 'root tree';
   const baseline = baselines[p.name];
   if (!baseline) {
-    return `${p.name}: pinned to ${s.ref} but scripts/federated-pin-baselines.json records no verified content for it. Resolve ${s.ref}'s root tree, confirm the content is what you mean to ship, and record it as "tree" - an unrecorded pin cannot be told apart from a repointed one.`;
+    return `${p.name}: pinned to ${at} but scripts/federated-pin-baselines.json records no verified content for it. Resolve the ${kind} at ${at}, confirm the content is what you mean to ship, and record it as "tree" - an unrecorded pin cannot be told apart from a repointed one.`;
   }
-  if (baseline.ref !== s.ref) {
+  if (s.ref && baseline.ref !== s.ref) {
     return `${p.name}: pin moved to ${s.ref} but the recorded baseline is still for ${baseline.ref}. Re-verify the new tag's content and update scripts/federated-pin-baselines.json in the same change that moves the pin.`;
+  }
+  // The baseline says exactly what the list pins: a key that only one of them has is a difference.
+  for (const key of ['ref', 'sha', 'path']) {
+    if (baseline[key] !== s[key]) {
+      return `${p.name}: the list and the baseline differ in "${key}" (list ${JSON.stringify(s[key]) ?? 'none'}, baseline ${JSON.stringify(baseline[key]) ?? 'none'}). Re-verify the content and record what the list pins.`;
+    }
+  }
+  if (s.sha) {
+    const v = commitPinVersion(s, baseline);
+    if (v.error) return `${p.name}: ${v.error}`;
   }
 
   // A baseline that cannot be compared is an error: an entry that compared
   // nothing would still be counted as verified (OMARK-96, OMARK-93 review NIT 5).
   if ('trees' in baseline) {
-    return `${p.name}: the baseline for ${s.ref} has a leftover "trees" key, which is no longer read. Remove it and record "tree", the root tree SHA of the commit ${s.ref} peels to, in scripts/federated-pin-baselines.json.`;
+    return `${p.name}: the baseline for ${at} has a leftover "trees" key, which is no longer read. Remove it and record "tree", the ${kind} SHA of the commit ${at} peels to, in scripts/federated-pin-baselines.json.`;
   }
   if (typeof baseline.tree !== 'string' || !/^[0-9a-f]{40}$/.test(baseline.tree)) {
-    return `${p.name}: the baseline for ${s.ref} has no valid tree, so there is nothing to compare. Record "tree", the root tree SHA (40 lowercase hex characters) of the commit ${s.ref} peels to, in scripts/federated-pin-baselines.json.`;
+    return `${p.name}: the baseline for ${at} has no valid tree, so there is nothing to compare. Record "tree", the ${kind} SHA (40 lowercase hex characters) of the commit ${at} peels to, in scripts/federated-pin-baselines.json.`;
   }
-  const got = await resolveTree(apiBase, s.repo, s.ref);
+  const got = await shippedTree(apiBase, s);
   if (got.error) return `${p.name}: ${got.error}`;
   if (got.tree !== baseline.tree) {
+    if (s.path) {
+      return `${p.name}: ${at} in ${s.repo} has the tree ${got.tree} for the folder "${s.path}", but the verified baseline is ${baseline.tree}. Re-verify the content and update the baseline deliberately; do not update it to make this check pass.`;
+    }
     return `${p.name}: ${s.ref} in ${s.repo} now resolves to root tree ${got.tree}, but the verified baseline is ${baseline.tree}. The tag was repointed at different content - a tag name is mutable, so this moved without any change to this repository. Re-verify the content and update the baseline deliberately if the move was intended; do not update it to make this check pass.`;
   }
   return null;

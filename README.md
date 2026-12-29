@@ -66,7 +66,7 @@ rather than merely discouraged.
 A federated entry is added **in the same change that creates the plugin it names**.
 An index that lists a plugin which does not resolve is broken for everyone who
 adds the marketplace, so a federated entry is absent from `marketplace.json`
-until its plugin exists at the pinned tag. `opum-tasks`, `opum-context`,
+until its plugin exists at the pinned tag or commit. `opum-tasks`, `opum-context`,
 `opum-output-styles`, `plain-english-styles`, `diagram-skills`, `proof-skills`,
 `housekeeping-skills`, `test-skills`, and `yaml-lsp` all resolve now, as do the
 frozen `opum-lore` and `opum-quest` at 0.15.1.
@@ -118,10 +118,13 @@ or eval here. To change what ships:
   not here.
 - **The index itself** — adding a plugin, moving a pin forward, correcting a
   description — is a change to `.claude-plugin/marketplace.json`. `check ·
-  manifests` validates every entry's shape and, on any PR touching the file,
-  fetches each pinned tag live to confirm its own `plugin.json` actually
+  manifests` validates every entry's shape and, on any PR touching the file or
+  the baselines, fetches each pin live to confirm its own `plugin.json` actually
   declares the version being pinned. It also installs every entry with Claude
-  Code without an SSH key, so each source is an `https` URL.
+  Code without an SSH key, so each source is an `https` URL. A plugin in a
+  folder of its repository can be listed as `git-subdir`, pinned to a release
+  tag or a full commit id (see
+  `docs/reference/federated-pin-verification.md`).
 
 **This repository is public.** Nothing in it may carry an absolute machine
 path, a username, an internal hostname, or a credential.
