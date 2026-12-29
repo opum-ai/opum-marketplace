@@ -28,9 +28,11 @@ const good = () => ({
   },
 });
 
-function run({ data = good(), claude = market(), codex = market(), script = SCRIPT } = {}) {
+const needs = (version) => `# x\n\nNeeds Claude Code ${version} or newer. To update: \`claude update\`.\n`;
+
+function run({ data = good(), claude = market(), codex = market(), script = SCRIPT, readme = '# x\n' } = {}) {
   const root = mkdtempSync(join(scratch, 'case-'));
-  const files = { 'installer.json': data, '.claude-plugin/marketplace.json': claude, '.agents/plugins/marketplace.json': codex };
+  const files = { 'installer.json': data, '.claude-plugin/marketplace.json': claude, '.agents/plugins/marketplace.json': codex, 'README.md': readme };
   for (const [file, content] of Object.entries(files)) {
     if (content === null) continue;
     mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -71,6 +73,35 @@ test('an unknown field outside the entries is allowed, and so is a text of exact
   );
   assert.equal(code, 0, out);
 });
+
+test('minVersions passes when the README names the same number', () => {
+  const file = changed((d) => (d.minVersions = { claude: '2.1.288', codex: '0.180.0' }));
+  const { code, out } = run({ ...file, readme: needs('2.1.288') });
+  assert.equal(code, 0, out);
+});
+
+for (const [what, value, line] of [
+  ['not an object', '2.1.288', 'minVersions is not an object'],
+  ['an unknown agent', { cursor: '1.0.0' }, 'minVersions has the unknown agent "cursor"'],
+  ['a range', { codex: '>=1.0.0' }, 'minVersions.codex is not a version like 1.2.3'],
+  ['two parts', { codex: '1.0' }, 'minVersions.codex is not a version like 1.2.3'],
+  ['a number', { codex: 2 }, 'minVersions.codex is not a version like 1.2.3'],
+  ['a long one', { codex: `1.0.${'1'.repeat(17)}` }, 'minVersions.codex is not a version like 1.2.3'],
+]) {
+  test(`minVersions with ${what} is refused`, () => {
+    refused(changed((d) => (d.minVersions = value)), line);
+  });
+}
+
+for (const [what, version, readme, line] of [
+  ['another number', '2.1.288', needs('2.1.100'), 'README.md names "2.1.100" as needed, minVersions.claude is "2.1.288"'],
+  ['no line', '2.1.288', '# x\n', 'README.md names no version as needed, minVersions.claude is "2.1.288"'],
+  ['a line and no field', undefined, needs('2.1.288'), 'README.md names "2.1.288" as needed, minVersions.claude is absent'],
+]) {
+  test(`a README with ${what} is refused`, () => {
+    refused({ ...changed((d) => version && (d.minVersions = { claude: version })), readme }, line);
+  });
+}
 
 test('started through a symlinked folder it still checks', () => {
   const link = join(scratch, 'linked-scripts');

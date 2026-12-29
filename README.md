@@ -13,6 +13,8 @@ server support.
 
 In Claude Code:
 
+Needs Claude Code 2.1.288 or newer. To update: `claude update`.
+
 ```
 /plugin marketplace add opum-ai/opum-marketplace
 /plugin install opum-tasks@opum

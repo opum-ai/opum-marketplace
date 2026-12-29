@@ -23,6 +23,10 @@ const HOLD_FIELDS = ['ref', 'reason'];
 const PLUGIN_NAME = /^[a-z0-9][a-z0-9-]*$/;
 const MAX_TEXT = 60; // text, needs
 const MAX_NOTE = 80; // a remark, and a hold's reason
+// The oldest version of an agent the plugins work in. `opum setup` ignores
+// anything but digits and dots.
+const VERSION = /^\d+\.\d+\.\d+$/;
+const MAX_VERSION = 20;
 // Anything that could move the cursor, recolour or reorder a terminal line.
 const UNPRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u;
 
@@ -92,6 +96,26 @@ function entryErrors(entry, listed, section) {
 }
 
 // lists: {claude: <parsed marketplace.json>, codex: <parsed marketplace.json>}.
+function minVersionErrors(minVersions) {
+  if (minVersions === undefined) return [];
+  if (!isObject(minVersions)) return ['minVersions is not an object'];
+  return Object.entries(minVersions).flatMap(([agent, version]) => {
+    if (!Object.hasOwn(AGENT_LISTS, agent)) return [`minVersions has the unknown agent ${quoted(agent)}`];
+    const valid = typeof version === 'string' && version.length <= MAX_VERSION && VERSION.test(version);
+    return valid ? [] : [`minVersions.${agent} is not a version like 1.2.3`];
+  });
+}
+
+// The README names Claude Code's number where the marketplace is added.
+export function readmeErrors(data, readme) {
+  const version = data?.minVersions?.claude;
+  const named = [...readme.matchAll(/Needs Claude Code (\S+) or newer\./g)].map((match) => match[1]);
+  const wanted = version === undefined ? [] : [version];
+  return JSON.stringify(named) === JSON.stringify(wanted)
+    ? []
+    : [`README.md names ${named.length ? quoted(named.join(', ')) : 'no version'} as needed, minVersions.claude is ${version === undefined ? 'absent' : quoted(String(version))}`];
+}
+
 // Returns {errors, read, total}; `read` counts plugins whose entry was examined.
 export function checkInstallerData(data, lists) {
   const errors = [];
@@ -109,6 +133,8 @@ export function checkInstallerData(data, lists) {
 
   if (!isObject(data)) return { errors: [...errors, 'installer.json is not an object'], read: 0, total: wanted.length };
   if (data.schemaVersion !== 1) errors.push(`schemaVersion is ${JSON.stringify(data.schemaVersion)}, not 1`);
+
+  errors.push(...minVersionErrors(data.minVersions));
 
   const sections = {};
   for (const section of ['products', 'skills']) {
@@ -157,6 +183,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
   const data = load('installer.json');
   const lists = { claude: load(AGENT_LISTS.claude), codex: load(AGENT_LISTS.codex) };
   const { errors, read, total } = checkInstallerData(data, lists);
+  let readme;
+  try {
+    readme = readFileSync(join(root, 'README.md'), 'utf8');
+  } catch {
+    fail(['README.md cannot be read'], 'installer data: nothing was checked');
+  }
+  errors.push(...readmeErrors(data, readme));
   const count = `installer data: read the entry of ${read} of ${total} plugin(s)`;
   if (errors.length) fail(errors, `${count}, ${errors.length} error(s)`);
   console.log(`${count}, no error`);
